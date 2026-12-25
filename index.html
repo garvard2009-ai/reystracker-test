@@ -2223,7 +2223,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut as fbSignOut, onAuthStateChanged, browserLocalPersistence, setPersistence }
   from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection,
-  getDocs, onSnapshot, serverTimestamp, query, orderBy }
+  getDocs, getDocFromServer, writeBatch, onSnapshot, serverTimestamp, query, orderBy }
   from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js';
 
 // ============================================
@@ -2384,6 +2384,7 @@ window.signOut = async () => {
   try { for (const key of ['reys_test_v1:rtcache','reys_test_v1:flightDiary_mirror','reys_test_v1:flightDiary_mirror_versions']) localStorage.removeItem(key); } catch(e){}
   currentUser = null; window._currentUser=null; window._currentUserData=null; ADMIN_UID=null; window._ADMIN_UID=null;
   await fbSignOut(auth);
+  location.reload();
 };
 
 onAuthStateChanged(auth, async (user) => {
@@ -2394,19 +2395,32 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   try {
-  // Test database rules permit only the verified owner. By successfully reading the
-  // user's own record, this private test app can identify its owner without publishing
-  // the owner's email or the production administrator identifier.
+  // The server (not a client-side email list) determines administrator access.
   const userRef = doc(db, 'users', user.uid);
-  const snap = await getDoc(userRef);
-  currentUser = user; ADMIN_UID=user.uid; window._ADMIN_UID=ADMIN_UID;
-  const isAdmin = true;
-
+  const snap = await getDocFromServer(userRef);
+  let isAdmin = false;
+  try {
+    await getDocFromServer(doc(db, 'adminConfig', 'owner'));
+    isAdmin = true;
+  } catch (e) {
+    if (e.code !== 'permission-denied') throw e;
+  }
+  currentUser = user;
+  ADMIN_UID = isAdmin ? user.uid : null;
+  window._ADMIN_UID = ADMIN_UID;
+  // Do not show any previous account's local trip data when accounts change.
+  try {
+    const marker = localStorage.getItem('reys_test_v1:cache_owner');
+    if ((marker && marker !== user.uid) || (!marker && !isAdmin)) {
+      for (const key of ['rtcache','flightDiary_mirror','flightDiary_mirror_versions']) localStorage.removeItem('reys_test_v1:'+key);
+    }
+    localStorage.setItem('reys_test_v1:cache_owner', user.uid);
+  } catch(e) {}
   if (!snap.exists()) {
     // Check if email is pre-invited
-    const emailKey = user.email.toLowerCase().replace(/\./g, '_');
+    const emailKey = user.email.toLowerCase();
     const inviteSnap = await getDoc(doc(db, 'invites', emailKey));
-    const isInvited = inviteSnap.exists();
+    const isInvited = inviteSnap.exists() && inviteSnap.data().email === emailKey;
 
     await setDoc(userRef, {
       uid: user.uid,
@@ -2797,7 +2811,7 @@ async function forceLogoutWithReason(reason, user) {
   // 7. ПРИНУДИТЕЛЬНЫЙ signOut из Google — пользователь больше не залогинен
   // Делаем после показа экрана, чтобы пользователь успел увидеть причину перед редиректом на authScreen
   setTimeout(async () => {
-    try { await fbSignOut(auth); }
+    try { await fbSignOut(auth); location.reload(); }
     catch(e) { console.warn('[FORCE LOGOUT] signOut failed:', e); }
   }, 2500);
 }
@@ -2853,6 +2867,7 @@ window.openAdmSheet = (uid) => {
 window.closeAdmSheet = () => document.getElementById('admSheet').classList.remove('open');
 
 window.openAdmin = async () => {
+  if (!currentUser || currentUser.uid !== ADMIN_UID) return;
   document.getElementById('adminWrap').classList.add('show');
   loadAdminUsers();
 };
@@ -2958,9 +2973,8 @@ async function loadAdminStats() {
 }
 
 window.adminApprove = async (uid) => {
-  await updateDoc(doc(db, 'users', uid), { status: 'approved' });
-  showToast('Доступ одобрен', 'success');
-  loadAdminUsers();
+  try { await updateDoc(doc(db, 'users', uid), { status: 'approved' });
+  showToast('Доступ одобрен', 'success'); loadAdminUsers(); } catch(e) { showToast('Ошибка: '+e.message,'error'); }
 };
 
 window.adminBlock = async (uid) => {
@@ -2976,9 +2990,8 @@ window.adminBlock = async (uid) => {
 };
 
 window.adminUnblock = async (uid) => {
-  await updateDoc(doc(db, 'users', uid), { status: 'approved' });
-  showToast('Доступ восстановлен', 'success');
-  loadAdminUsers();
+  try { await updateDoc(doc(db, 'users', uid), { status: 'approved' });
+  showToast('Доступ восстановлен', 'success'); loadAdminUsers(); } catch(e) { showToast('Ошибка: '+e.message,'error'); }
 };
 
 // ===== ПОЛНОЕ УДАЛЕНИЕ ПОЛЬЗОВАТЕЛЯ =====
@@ -3007,27 +3020,11 @@ window.adminDelete = async (btn) => {
   try {
     showToast('Удаляем...', '');
 
-    // 1. Удаляем данные пользователя (рейсы, операции, настройки)
-    try {
-      await deleteDoc(doc(db, 'users', uid, 'appdata', 'main'));
-    } catch(e) {
-      console.warn('[DELETE] appdata/main:', e.message);
-      // не критично — продолжаем; возможно документа просто нет
-    }
-
-    // 2. Удаляем invite по email (если есть)
-    if (email) {
-      try {
-        const emailKey = email.toLowerCase().replace(/\./g, '_');
-        await deleteDoc(doc(db, 'invites', emailKey));
-      } catch(e) {
-        console.warn('[DELETE] invite:', e.message);
-      }
-    }
-
-    // 3. ПОСЛЕДНИМ — удаляем сам документ users/{uid}. Это триггерит onSnapshot
-    // у заблокированного пользователя → forceLogoutWithReason('deleted').
-    await deleteDoc(doc(db, 'users', uid));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'users', uid, 'appdata', 'main'));
+    if (email) batch.delete(doc(db, 'invites', email.toLowerCase()));
+    batch.delete(doc(db, 'users', uid));
+    await batch.commit();
 
     showToast(`Пользователь ${name} полностью удалён`, 'success');
     loadAdminUsers();
@@ -3042,14 +3039,14 @@ window.addInvite = async () => {
   const emailInput = document.getElementById('inviteEmail');
   const status = document.getElementById('inviteStatus');
   const email = emailInput.value.trim().toLowerCase();
-  if (!email || !email.includes('@')) {
+  if (!/^[^\s/@]+@[^\s/@]+\.[^\s/@]+$/.test(email)) {
     status.textContent = '⚠️ Введите корректный email';
     status.style.color = 'var(--red)';
     return;
   }
   try {
     // Проверка: приглашение уже есть?
-    const inviteRef = doc(db, 'invites', email.replace(/\./g, '_'));
+    const inviteRef = doc(db, 'invites', email);
     const snap = await getDoc(inviteRef);
     if (snap.exists()) {
       status.textContent = '⚠️ Этот email уже добавлен';
@@ -3067,9 +3064,10 @@ window.addInvite = async () => {
       const userEmail = (data.email||'').toLowerCase().trim();
       if (userEmail === email && data.uid !== ADMIN_UID) foundUserDoc = d;
     });
+    const batch = writeBatch(db);
     if (foundUserDoc) {
+      batch.update(doc(db, 'users', foundUserDoc.id), { status: 'approved' });
       const prevStatus = foundUserDoc.data().status || 'pending';
-      await updateDoc(doc(db, 'users', foundUserDoc.id), { status: 'approved' });
       if (prevStatus === 'blocked') {
         showToast('Пользователь разблокирован и одобрен', 'success');
       } else {
@@ -3078,7 +3076,8 @@ window.addInvite = async () => {
     }
 
     // Сохраняем приглашение (на случай если пользователь ещё не регистрировался — он получит доступ при входе)
-    await setDoc(inviteRef, { email, addedAt: serverTimestamp(), addedBy: currentUser.uid });
+    batch.set(inviteRef, { email, addedAt: serverTimestamp(), addedBy: currentUser.uid });
+    await batch.commit();
     emailInput.value = '';
     status.textContent = foundUserDoc
       ? '✅ Пользователь одобрен. Приглашение также сохранено.'
@@ -3121,7 +3120,8 @@ window.removeInvite = async (docId, email) => {
   if (!confirm(`🚫 ОТОЗВАТЬ ДОСТУП?\n\nEmail: ${email}\n\n• Приглашение будет удалено\n• Если этот пользователь уже зарегистрирован — он будет ЗАБЛОКИРОВАН и МГНОВЕННО выкинут из приложения\n• Его данные сохранятся (для возможной разблокировки)\n\nПродолжить?`)) return;
   try {
     // 1. Удаляем приглашение
-    await deleteDoc(doc(db, 'invites', docId));
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'invites', docId));
 
     // 2. Ищем зарегистрированного пользователя с таким email и блокируем
     // case-insensitive сравнение — в users email может быть с заглавными буквами
@@ -3132,7 +3132,7 @@ window.removeInvite = async (docId, email) => {
       const userEmail = (data.email||'').toLowerCase().trim();
       if (userEmail === emailNorm && data.uid !== ADMIN_UID) {
         try {
-          await updateDoc(doc(db, 'users', d.id), { status: 'blocked' });
+          batch.update(doc(db, 'users', d.id), { status: 'blocked' });
           blockedCount++;
         } catch(e) {
           console.warn('[removeInvite] Block failed for', d.id, e.message);
@@ -3141,6 +3141,7 @@ window.removeInvite = async (docId, email) => {
       }
     }
 
+    await batch.commit();
     if (blockedCount > 0) {
       showToast(`Доступ отозван, пользователь заблокирован`, 'success');
     } else {
@@ -3179,7 +3180,7 @@ window.adminViewDetails = async (uid) => {
     const html = `
       <div class="modal-title">Рейсы водителя</div>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px;background:var(--card2);border-radius:var(--radius-sm)">
-        ${u.photo ? `<img class="driver-avatar" src="${u.photo}" referrerpolicy="no-referrer" style="width:36px;height:36px">` : `<div class="driver-avatar-ph" style="width:36px;height:36px;font-size:14px">${(u.name||'?')[0].toUpperCase()}</div>`}
+        ${u.photo ? `<img class="driver-avatar" src="${admEsc(u.photo)}" referrerpolicy="no-referrer" style="width:36px;height:36px">` : `<div class="driver-avatar-ph" style="width:36px;height:36px;font-size:14px">${admEsc((u.name||'?')[0].toUpperCase())}</div>`}
         <div>
           <div style="font-weight:800;font-size:14px">${admEsc(u.name || 'Без имени')}</div>
           <div style="font-size:12px;color:var(--muted)">${admEsc(u.email)}</div>
@@ -3189,12 +3190,12 @@ window.adminViewDetails = async (uid) => {
         ? '<div class="empty"><div class="empty-icon">📭</div><div class="empty-text">У водителя нет рейсов</div></div>'
         : trips.map(t => {
             const s = calcSummaryForTripWithCtx(t, window._adminViewedDriver);
-            const status = STATUS_MAP[t.trip?.status||'active'];
-            return `<div class="trip-list-item" onclick="openAdminTripView('${t.id}')" style="cursor:pointer">
+            const status = STATUS_MAP[['active','ready','closed'].includes(t.trip?.status)?t.trip.status:'active'] || STATUS_MAP.active;
+            return `<div class="trip-list-item" data-trip-id="${admEsc(t.id)}" onclick="openAdminTripView(this.dataset.tripId)" style="cursor:pointer">
               <span class="tile t-green"><svg class="i" aria-hidden="true"><use href="#i-lorry"/></svg></span>
               <div class="trip-list-info">
                 <div class="trip-list-name">${admEsc(t.trip?.tripName || 'Без названия')} <span class="status-badge ${status.cls}" style="font-size:10px;padding:1px 7px">${status.label}</span></div>
-                <div class="trip-list-meta">${fmtDate(t.trip?.dateStart)||'—'} — ${fmtDate(t.trip?.dateEnd)||'не завершён'} · ${t.ops?.length||0} оп.</div>
+                <div class="trip-list-meta">${admEsc(fmtDate(t.trip?.dateStart)||'—')} — ${admEsc(fmtDate(t.trip?.dateEnd)||'не завершён')} · ${t.ops?.length||0} оп.</div>
               </div>
               <div class="trip-list-total ${s.total>=0?'pos':'neg'}">${s.total<0?'−':''}${fmt(Math.abs(s.total))}<span class="cur">EUR</span></div>
             </div>`;
@@ -3242,7 +3243,7 @@ window.openAdminTripView = function(tripId){
   const t = trip.trip||{};
   const ops = trip.ops||[];
   const s = calcSummaryForTripWithCtx(trip, ctx);
-  const status = STATUS_MAP[t.status||'active'];
+  const status = STATUS_MAP[['active','ready','closed'].includes(t.status)?t.status:'active'] || STATUS_MAP.active;
   const dur = (t.dateStart && t.dateEnd) ? formatDur(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd) : '—';
   const startDT = t.dateStart ? (fmtDate(t.dateStart) + (t.timeStart?' в '+t.timeStart:'')) : '—';
   const endDT = t.dateEnd ? (fmtDate(t.dateEnd) + (t.timeEnd?' в '+t.timeEnd:'')) : '—';
@@ -3270,16 +3271,16 @@ window.openAdminTripView = function(tripId){
     const color = op.type==='расходы' ? 'var(--red)' : op.type==='аванс' ? 'var(--green)' : 'var(--accent)';
     const draftCls = op.draft ? ' draft-op' : '';
     const draftTag = op.draft ? '<span style="background:var(--accent);color:#0f0f0f;font-size:9px;padding:1px 5px;border-radius:5px;font-weight:800;margin-right:5px">⚠️ ЧЕРН.</span>' : '';
-    return `<div class="av-op ${op.type}${draftCls}">
+    return `<div class="av-op ${admEsc(op.type)}${draftCls}">
       <div class="av-op-top">
-        <span class="av-op-cat"><span style="color:var(--muted);font-size:11px;font-weight:700;margin-right:4px">№${i+1}</span>${draftTag}${op.cat||'—'}</span>
-        <span class="av-op-sum" style="color:${color}">${sign}${fmt(op.sum)} ${op.cur}</span>
+        <span class="av-op-cat"><span style="color:var(--muted);font-size:11px;font-weight:700;margin-right:4px">№${i+1}</span>${draftTag}${admEsc(op.cat||'—')}</span>
+        <span class="av-op-sum" style="color:${color}">${sign}${fmt(op.sum)} ${admEsc(op.cur)}</span>
       </div>
       <div class="av-op-meta">
-        <span>${fmtDate(op.date)} · ${op.type}</span>
+        <span>${admEsc(fmtDate(op.date))} · ${admEsc(op.type)}</span>
         <span>${op.cur!=='EUR'?'≈ '+fmt(op.eur)+' EUR':''}</span>
       </div>
-      ${op.note?`<div style="margin-top:3px;color:var(--muted);font-size:11px;font-style:italic">${op.note.replace(/</g,'&lt;')}</div>`:''}
+      ${op.note?`<div style="margin-top:3px;color:var(--muted);font-size:11px;font-style:italic">${admEsc(op.note)}</div>`:''}
     </div>`;
   }).join('') : '<div class="empty" style="padding:20px"><div class="empty-text">Операций нет</div></div>';
 
@@ -3287,9 +3288,9 @@ window.openAdminTripView = function(tripId){
     <div class="modal-title">Просмотр рейса</div>
 
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:8px 10px;background:var(--card2);border-radius:var(--radius-sm);font-size:12px">
-      ${ctx.photo ? `<img src="${ctx.photo}" referrerpolicy="no-referrer" style="width:24px;height:24px;border-radius:50%">` : `<div style="width:24px;height:24px;border-radius:50%;background:var(--accent);color:#0f0f0f;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">${ctx.name[0].toUpperCase()}</div>`}
+      ${ctx.photo ? `<img src="${admEsc(ctx.photo)}" referrerpolicy="no-referrer" style="width:24px;height:24px;border-radius:50%">` : `<div style="width:24px;height:24px;border-radius:50%;background:var(--accent);color:#0f0f0f;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px">${admEsc(ctx.name[0].toUpperCase())}</div>`}
       <span style="color:var(--muted)">Водитель:</span>
-      <b style="color:var(--text)">${ctx.name}</b>
+      <b style="color:var(--text)">${admEsc(ctx.name)}</b>
     </div>
 
     <div class="av-total">
@@ -3310,9 +3311,9 @@ window.openAdminTripView = function(tripId){
 
     <div class="av-section">
       <div class="av-section-title">Исходные данные</div>
-      <div class="av-row"><span class="av-label">Название</span><span class="av-value">${t.tripName||'—'}</span></div>
-      <div class="av-row"><span class="av-label">Начало</span><span class="av-value">${startDT}</span></div>
-      <div class="av-row"><span class="av-label">Окончание</span><span class="av-value">${endDT}</span></div>
+      <div class="av-row"><span class="av-label">Название</span><span class="av-value">${admEsc(t.tripName||'—')}</span></div>
+      <div class="av-row"><span class="av-label">Начало</span><span class="av-value">${admEsc(startDT)}</span></div>
+      <div class="av-row"><span class="av-label">Окончание</span><span class="av-value">${admEsc(endDT)}</span></div>
       <div class="av-row"><span class="av-label">Длительность</span><span class="av-value">${dur}</span></div>
     </div>
 
@@ -3323,15 +3324,15 @@ window.openAdminTripView = function(tripId){
 
     <div class="av-section">
       <div class="av-section-title">Курсы валют</div>
-      <div class="av-row"><span class="av-label">1 EUR в ${cur.cur2.name}</span><span class="av-value">${parseNum(t.rateEURPLN)?fmt(parseNum(t.rateEURPLN))+' '+cur.cur2.name:'—'}</span></div>
-      <div class="av-row"><span class="av-label">1 EUR в ${cur.cur3.name}</span><span class="av-value">${parseNum(t.rateEURBYN)?fmt(parseNum(t.rateEURBYN))+' '+cur.cur3.name:'—'}</span></div>
+      <div class="av-row"><span class="av-label">1 EUR в ${admEsc(cur.cur2.name)}</span><span class="av-value">${parseNum(t.rateEURPLN)?fmt(parseNum(t.rateEURPLN))+' '+admEsc(cur.cur2.name):'—'}</span></div>
+      <div class="av-row"><span class="av-label">1 EUR в ${admEsc(cur.cur3.name)}</span><span class="av-value">${parseNum(t.rateEURBYN)?fmt(parseNum(t.rateEURBYN))+' '+admEsc(cur.cur3.name):'—'}</span></div>
       ${s.debt?`<div class="av-row"><span class="av-label">Долг (учтён при закрытии)</span><span class="av-value">${fmt(s.debt)} EUR</span></div>`:''}
     </div>
 
     ${t.tripNote?`
       <div class="av-section">
         <div class="av-section-title">Примечание</div>
-        <div style="background:var(--card2);padding:10px;border-radius:var(--radius-sm);white-space:pre-wrap;font-size:13px;color:var(--text)">${t.tripNote.replace(/</g,'&lt;')}</div>
+        <div style="background:var(--card2);padding:10px;border-radius:var(--radius-sm);white-space:pre-wrap;font-size:13px;color:var(--text)">${admEsc(t.tripNote)}</div>
       </div>
     `:''}
 
@@ -3341,7 +3342,7 @@ window.openAdminTripView = function(tripId){
     </div>
 
     <div style="display:flex;gap:8px;margin-top:14px">
-      <button class="btn btn-green" onclick="adminGeneratePDF('${tripId}')" style="flex:1"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg> PDF</button>
+      <button class="btn btn-green" data-trip-id="${admEsc(tripId)}" onclick="adminGeneratePDF(this.dataset.tripId)" style="flex:1"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg> PDF</button>
       <button class="btn btn-ghost" onclick="closeModal('adminTripView')" style="flex:1">Закрыть</button>
     </div>
   `;
@@ -3361,7 +3362,7 @@ window.adminGeneratePDF = function(tripId){
   const s = calcSummaryForTripWithCtx(trip, ctx);
   const today = new Date().toLocaleDateString('ru-RU');
   const cur = ctx.currencies || {cur2:{name:'PLN',symbol:'zł'},cur3:{name:'BYN',symbol:'р'}};
-  const status = STATUS_MAP[t.status||'active'];
+  const status = STATUS_MAP[['active','ready','closed'].includes(t.status)?t.status:'active'] || STATUS_MAP.active;
   const payTypeName = t.payType==='kadencia' ? 'Каденция' : 'Ставка за рейс';
   const dur = (t.dateStart && t.dateEnd) ? formatDur(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd) : '—';
 
@@ -3387,10 +3388,10 @@ window.adminGeneratePDF = function(tripId){
     const draftTag = op.draft ? '<span style="background:#e67e22;color:#fff;font-size:9px;padding:1px 5px;border-radius:6px;font-weight:800;margin-right:5px">⚠️ ЧЕРНОВИК</span>' : '';
     return `<tr${draftStyle}>
       <td style="text-align:center;color:#999;font-weight:700;width:30px">${i+1}</td>
-      <td>${fmtDate(op.date)}</td>
-      <td>${draftTag}${op.cat||'—'}</td>
-      <td style="color:${color};font-weight:700">${sign}${fmt(op.sum)} ${op.cur}${op.cur!=='EUR'?` <span style="color:#888;font-size:10px">(≈${fmt(op.eur)} EUR)</span>`:''}</td>
-    </tr>${op.note?`<tr${draftStyle}><td colspan="4" style="color:#888;font-size:11px;font-style:italic;padding-top:0">${op.note.replace(/</g,'&lt;')}</td></tr>`:''}`;
+      <td>${admEsc(fmtDate(op.date))}</td>
+      <td>${draftTag}${admEsc(op.cat||'—')}</td>
+      <td style="color:${color};font-weight:700">${sign}${fmt(op.sum)} ${admEsc(op.cur)}${op.cur!=='EUR'?` <span style="color:#888;font-size:10px">(≈${fmt(op.eur)} EUR)</span>`:''}</td>
+    </tr>${op.note?`<tr${draftStyle}><td colspan="4" style="color:#888;font-size:11px;font-style:italic;padding-top:0">${admEsc(op.note)}</td></tr>`:''}`;
   }).join('');
   const adminDraftCount = adminOps.filter(o=>o.draft).length;
 
@@ -3415,8 +3416,8 @@ window.adminGeneratePDF = function(tripId){
     @media print{body{padding:0}}
   </style>
   </head><body>
-  <h1>🚛 ${t.tripName||'Рейс'}</h1>
-  <div class="sub">PDF сформирован: ${today} · Водитель: ${ctx.name}</div>
+  <h1>🚛 ${admEsc(t.tripName||'Рейс')}</h1>
+  <div class="sub">PDF сформирован: ${today} · Водитель: ${admEsc(ctx.name)}</div>
 
   <div class="total-box">
     <div><div class="total-label">Итого на руки</div><div class="total-value">${s.total<0?'−':''}${fmt(Math.abs(s.total))} EUR</div></div>
@@ -3433,9 +3434,9 @@ window.adminGeneratePDF = function(tripId){
 
   <table>
     <tr><td colspan="2" class="section-title">📋 Исходные данные</td></tr>
-    <tr><td>Название</td><td><b>${t.tripName||'—'}</b></td></tr>
-    <tr><td>Начало</td><td>${t.dateStart?fmtDate(t.dateStart)+(t.timeStart?' в '+t.timeStart:''):'—'}</td></tr>
-    <tr><td>Окончание</td><td>${t.dateEnd?fmtDate(t.dateEnd)+(t.timeEnd?' в '+t.timeEnd:''):'—'}</td></tr>
+    <tr><td>Название</td><td><b>${admEsc(t.tripName||'—')}</b></td></tr>
+    <tr><td>Начало</td><td>${admEsc(t.dateStart?fmtDate(t.dateStart)+(t.timeStart?' в '+t.timeStart:''):'—')}</td></tr>
+    <tr><td>Окончание</td><td>${admEsc(t.dateEnd?fmtDate(t.dateEnd)+(t.timeEnd?' в '+t.timeEnd:''):'—')}</td></tr>
     <tr><td>Длительность</td><td>${dur}</td></tr>
   </table>
 
@@ -3446,12 +3447,12 @@ window.adminGeneratePDF = function(tripId){
 
   <table>
     <tr><td colspan="2" class="section-title">💱 Курсы валют</td></tr>
-    <tr><td>1 EUR в ${cur.cur2.name}</td><td>${parseNum(t.rateEURPLN)?fmt(parseNum(t.rateEURPLN))+' '+cur.cur2.name:'—'}</td></tr>
-    <tr><td>1 EUR в ${cur.cur3.name}</td><td>${parseNum(t.rateEURBYN)?fmt(parseNum(t.rateEURBYN))+' '+cur.cur3.name:'—'}</td></tr>
+    <tr><td>1 EUR в ${admEsc(cur.cur2.name)}</td><td>${parseNum(t.rateEURPLN)?fmt(parseNum(t.rateEURPLN))+' '+admEsc(cur.cur2.name):'—'}</td></tr>
+    <tr><td>1 EUR в ${admEsc(cur.cur3.name)}</td><td>${parseNum(t.rateEURBYN)?fmt(parseNum(t.rateEURBYN))+' '+admEsc(cur.cur3.name):'—'}</td></tr>
     ${s.debt?`<tr><td>Долг с прошлых рейсов (учтён при закрытии)</td><td>${fmt(s.debt)} EUR</td></tr>`:''}
   </table>
 
-  ${t.tripNote?`<table><tr><td class="section-title">📝 Примечание</td></tr><tr><td style="white-space:pre-wrap">${t.tripNote.replace(/</g,'&lt;')}</td></tr></table>`:''}
+  ${t.tripNote?`<table><tr><td class="section-title">📝 Примечание</td></tr><tr><td style="white-space:pre-wrap">${admEsc(t.tripNote)}</td></tr></table>`:''}
 
   ${adminDraftCount>0 ? `<div style="background:#fff7e0;border:2px solid #e67e22;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#7a4f00;font-size:12px"><b>⚠️ Внимание:</b> в этом рейсе <b>${adminDraftCount}</b> операц.&nbsp;со статусом «черновик» — требуется проверка.</div>` : ''}
 
@@ -3488,10 +3489,10 @@ window.showUserMenu = () => {
   }
   const html = `
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
-      ${u.photoURL ? `<img class="driver-avatar" src="${u.photoURL}" referrerpolicy="no-referrer">` : `<div class="driver-avatar-ph">${(u.displayName||'U')[0].toUpperCase()}</div>`}
+      ${u.photoURL ? `<img class="driver-avatar" src="${admEsc(u.photoURL)}" referrerpolicy="no-referrer">` : `<div class="driver-avatar-ph">${admEsc((u.displayName||'U')[0].toUpperCase())}</div>`}
       <div>
-        <div style="font-weight:800;font-size:15px">${u.displayName || 'Пользователь'}</div>
-        <div style="font-size:12px;color:var(--muted)">${u.email}</div>
+        <div style="font-weight:800;font-size:15px">${admEsc(u.displayName || 'Пользователь')}</div>
+        <div style="font-size:12px;color:var(--muted)">${admEsc(u.email)}</div>
         ${isAdmin ? '<div style="font-size:11px;color:var(--accent);font-weight:700;margin-top:2px">Администратор</div>' : ''}
       </div>
     </div>
