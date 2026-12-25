@@ -1,6 +1,6 @@
 'use strict';
 const CACHE_PREFIX='reys-tracker-test-shell-';
-const CACHE=CACHE_PREFIX+'2026-12-25-v3';
+const CACHE=CACHE_PREFIX+'2026-12-25-v4';
 const assets=['./','./index.html','./manifest.json','./firebase-config.js','./favicon.ico','./icon-192x192.png','./icon-512x512.png'];
 const assetUrls=new Set(assets.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())));

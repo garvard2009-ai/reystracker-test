@@ -1694,6 +1694,31 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
 #kbBar button{flex:none;border:0;border-radius:10px;background:var(--accent);color:#fff;font:700 15px var(--font);padding:8px 22px}
 </style>
 <style id="kad-hours">.kad-line select{width:auto!important;min-width:84px;flex:none;height:34px;min-height:34px;border-radius:10px!important;padding:0 10px!important;font:700 15px var(--font);color:var(--text);background-color:color-mix(in srgb,var(--accent) 11%,transparent)!important;border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent)!important;text-align:center}</style>
+<style id="share-ui">
+#screen-summary .section-title{font-size:clamp(18px,5.3vw,24px)!important;white-space:nowrap;min-width:0}
+#screen-summary .send-btn{margin-left:auto!important;padding:7px 9px!important}
+#sumMath{margin:6px 2px 0;font-size:10.5px;line-height:1.45;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#sumMath div:first-child{color:var(--text);font-weight:650;font-size:11.5px}
+.pw-sub{font-size:12.5px;color:var(--muted);text-align:center;margin:0 0 12px;overflow-wrap:anywhere}
+#printByStatusContent{background:transparent!important;border:0!important;box-shadow:none!important}
+.pw-list{background:var(--card);border-radius:14px;overflow:hidden}
+.pw-row{display:flex;align-items:center;gap:11px;width:100%;padding:12px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:500 15px var(--font);text-align:left;cursor:pointer}
+.pw-row:last-child{border-bottom:0}.pw-row:disabled{opacity:.35;cursor:default}
+.pw-row i{width:20px;height:20px;flex:none;border-radius:50%;border:2px solid var(--muted);box-sizing:border-box}
+.pw-row.on{font-weight:700}.pw-row.on i{border:6px solid var(--accent);background:#fff}
+.pw-row span{flex:1}.pw-row em{font-style:normal;font-weight:450;font-size:13px;color:var(--muted)}
+.pw-actions{display:flex;gap:8px;margin:12px 0 8px}
+.pw-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:13px;padding:13px;font:700 15px var(--font);cursor:pointer}
+.pw-send{background:var(--accent);color:#fff}
+.pw-print{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+.mode-btn.main{background:var(--accent);border-color:var(--accent);color:#fff;text-align:center}.mode-btn.main span{color:rgba(255,255,255,.85)}
+.mode-btn{display:block;width:100%;text-align:center;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer;font-family:var(--font)}
+.mode-btn b{display:block;font-size:16px}.mode-btn span{font-size:12.5px;color:var(--muted)}
+/* плюс полупрозрачный, чтобы суммы под ним читались */
+#fabAddOp#fabAddOp{background:color-mix(in srgb,var(--accent) 48%,transparent)!important;border:1px solid color-mix(in srgb,var(--accent) 60%,transparent)!important;box-shadow:0 3px 10px rgba(0,0,0,.14)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+#fabAddOp#fabAddOp:active{background:var(--accent)!important}
+#screen-ops{padding-bottom:64px}
+</style>
 <style id="login-screen">
 #authWrap{--bg:#0f1117;--card:#1a1d27;--card2:#222535;--accent:#f5a623;--green:#2ecc71;--red:#e74c3c;--blue:#3498db;--text:#f0f0f0;--muted:#7a7f99;--border:#2e3147;--input-bg:#12141e;--radius:14px;--radius-sm:8px;font-family:'Nunito',sans-serif;position:fixed;inset:0;background:var(--bg);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px}
 #authWrap.hidden{display:none}
@@ -1968,7 +1993,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
     <div class="screen" id="screen-summary">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
         <div class="section-title" style="margin-bottom:0!important">Сводный отчёт</div>
-        <button class="btn btn-green" onclick="generatePDF()" style="width:auto;padding:7px 12px;font-size:12px;flex-shrink:0;margin:0"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg> PDF</button>
+        <button class="btn btn-green" onclick="generatePDF()" style="width:auto;padding:7px 14px;font-size:13px;flex-shrink:0;margin:0"><svg class="i" aria-hidden="true"><use href="#i-printer"/></svg> Печать</button>
       </div>
 
       <div class="sum-card">
@@ -1976,6 +2001,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
         <div class="sum-total">
           <div class="sum-total-label"><svg class="i" aria-hidden="true"><use href="#i-cash"/></svg>Итого на руки</div>
           <div class="sum-total-line"><span id="summaryTotal">0.00</span> <span>EUR</span></div>
+          <div id="sumMath"></div>
         </div>
       </div>
       <div id="sumPay"></div>
@@ -2081,7 +2107,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
 
         <div class="settings-subgroup-label">Массовая печать рейсов</div>
         <div class="settings-hint" style="margin-bottom:6px">В правом верхнем углу каждого листа — название рейса и номер страницы для удобной идентификации.</div>
-        <button class="btn btn-primary btn-sm" onclick="openPrintByStatusModal()"><svg class="i" aria-hidden="true"><use href="#i-printer"/></svg> Печать по статусу...</button>
+        <button class="btn btn-primary btn-sm" onclick="openPrintByStatusModal()"><svg class="i" aria-hidden="true"><use href="#i-printer"/></svg> Печать и отправка…</button>
       </div>
 
       <!-- ===== БЭКАП ===== -->
@@ -2332,11 +2358,17 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
 <div class="modal-overlay" id="printByStatusModal" style="z-index:700" onclick="if(event.target===this)closeModal('printByStatusModal')">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title"><svg class="i" aria-hidden="true"><use href="#i-printer"/></svg> Массовая печать рейсов</div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.5">Выберите статус — будут распечатаны все рейсы с этим статусом подряд (одним документом).</div>
+    <div class="modal-title"><svg class="i" aria-hidden="true"><use href="#i-printer"/></svg> Печать и отправка</div>
     <div id="printByStatusContent"></div>
-    <div style="height:8px"></div>
     <button class="btn btn-ghost" onclick="closeModal('printByStatusModal')">Отмена</button>
+  </div>
+</div>
+<div class="modal-overlay" id="pdfReadyModal" style="z-index:720" onclick="if(event.target===this)closeModal('pdfReadyModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">PDF готов</div>
+    <button type="button" class="mode-btn main" onclick="shareReady()"><b>Отправить</b></button>
+    <button class="btn btn-ghost" onclick="closeModal('pdfReadyModal')">Отмена</button>
   </div>
 </div>
 
@@ -3352,7 +3384,8 @@ function calcSummaryForTripWithCtx(tripObj, ctx){
   const expenses=ops.filter(o=>o.type==='расходы').reduce((s,o)=>s+(o.eur||0),0);
   const advance=ops.filter(o=>o.type==='аванс').reduce((s,o)=>s+(o.eur||0),0);
   const bonus=ops.filter(o=>o.type==='премия').reduce((s,o)=>s+(o.eur||0),0);
-  const total=debt+stavka+bonus+expenses-advance;
+  const r=v=>t.status==='closed'?v:Math.round(v*100)/100;
+  const total=r(debt)+r(stavka)+r(bonus)+r(expenses)-r(advance);
   return{dEx,dDisp,debt,stavka,stavkaLabel,stavkaFormula,expenses,advance,bonus,total,kadMode:t.kadMode||driverKadMode};
 }
 window.calcSummaryForTripWithCtx = calcSummaryForTripWithCtx;
@@ -5337,6 +5370,7 @@ function bindTripFields(sideEffects){
 }
 
 // ===== MODALS =====
+function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 
 // ===== OPS =====
@@ -5721,7 +5755,8 @@ function calcSummaryFor(tripObj){
   const expenses=ops.filter(o=>o.type==='расходы').reduce((s,o)=>s+o.eur,0);
   const advance=ops.filter(o=>o.type==='аванс').reduce((s,o)=>s+o.eur,0);
   const bonus=ops.filter(o=>o.type==='премия').reduce((s,o)=>s+o.eur,0);
-  const total=debt+stavka+bonus+expenses-advance;
+  const r=v=>t.status==='closed'?v:Math.round(v*100)/100;
+  const total=r(debt)+r(stavka)+r(bonus)+r(expenses)-r(advance);
   return{dEx,dDisp,debt,stavka,stavkaLabel,stavkaFormula,expenses,advance,bonus,total};
 }
 function calcSummary(){const trip=ct();if(!trip)return{dEx:0,dDisp:0,debt:0,stavka:0,stavkaLabel:'',stavkaFormula:'',expenses:0,advance:0,bonus:0,total:0};return calcSummaryFor(trip);}
@@ -5737,6 +5772,7 @@ function renderSummary(){
   document.getElementById('summaryStatusBadge').innerHTML=trip?statusBadgeHTML(t.status):'';
   const totalEl=document.getElementById('summaryTotal');totalEl.textContent=(s.total<0?'−':'')+fmt(Math.abs(s.total));
   totalEl.parentNode.className='sum-total-line'+(s.total<0?' neg':'');
+  document.getElementById('sumMath').innerHTML=trip?calcLines(trip,s).filter(l=>!l.startsWith('Каденция:')).map(l=>`<div>${pdfEsc(l)}</div>`).join(''):'';
   document.getElementById('closedDebtRow').style.display=s.debt?'':'none';document.getElementById('closedDebtVal').textContent=fmt(s.debt)+' EUR';
   let pay='';
   if(trip){
@@ -5771,7 +5807,7 @@ function renderSummary(){
         }).join('');
       }
       const rowCls=data.hasDraft?' draft-op':'';
-      return`<div class="group-row${rowCls}"><div class="group-row-head"><span class="group-row-label">${draftMark}${cat}${cat==='Иное'&&data.items.length>1?' ('+data.items.length+'×)':''}</span><span class="group-row-val ${colorClass}">${fmt(data.sum)} EUR</span></div>${sub}</div>`;
+      return`<div class="group-row${rowCls}"><div class="group-row-head"><span class="group-row-label">${draftMark}${cat}${cat==='Иное'&&data.items.length>1?' ('+opsWord(data.items.length)+')':''}</span><span class="group-row-val ${colorClass}">${fmt(data.sum)} EUR</span></div>${sub}</div>`;
     }).join('');
     const draftBadge=draftCnt?`<span style="background:rgba(245,166,35,0.15);color:var(--accent);font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;margin-left:6px">⚠️ ${draftCnt}</span>`:'';
     const k={'расходы':['exp','card','Расходы'],'аванс':['adv','cash','Аванс'],'премия':['bon','gift','Премии']}[opType];
@@ -5829,165 +5865,401 @@ function deleteCat(type,idx){
 function resetCats(){if(!confirm('Сбросить?'))return;state.cats=JSON.parse(JSON.stringify(DEFAULT_CATS));save();renderSettings();showToast('Сброшено','success');}
 
 // ===== PDF =====
-// Универсальная функция: возвращает HTML страницы отчёта по одному рейсу
-// pageNum / totalPages / totalTrips — для массовой печати, чтобы выводить колонтитул "Рейс N / M, стр.X/Y"
+// Отчёт повторяет оформление приложения и цвета выбранной темы
+function pdfTheme(){
+  const pref=getThemePref(),key=SKINS[pref]?pref:getEffectiveTheme(pref);
+  const light={text:'#0b0b0d',muted:'#6c6e7a',card:'#ffffff',line:'rgba(95,105,135,.16)',rim:'rgba(95,105,135,.14)',accent:'#007aff',cad:'#007aff',exp:'#e8343c',adv:'#1f9e50',bon:'#d97a06'};
+  const dark={text:'#ffffff',muted:'#a3a6b4',card:'#1c1c1e',line:'rgba(255,255,255,.11)',rim:'rgba(255,255,255,.1)',accent:'#0a84ff',cad:'#3b9dff',exp:'#ff665f',adv:'#3ad98a',bon:'#ffb32e'};
+  const glass={...light,text:'#121829',muted:'#596074',card:'rgba(255,255,255,.68)',rim:'rgba(255,255,255,.95)',accent:'#0a72f0',cad:'#0a72f0'};
+  const themes={
+    light:{...light,bg:'#f2f2f7',wall:'#f2f2f7'},
+    dark:{...dark,bg:'#000000',wall:'#000000',isDark:true},
+    sky:{...glass,bg:'#e6f1f8',wall:'linear-gradient(175deg,#e3eefc,#d9eef2 45%,#e2f2ec 70%,#f9eee0)'},
+    lav:{...glass,bg:'#e3dcf8',wall:'linear-gradient(175deg,#eadffd,#d9defb 45%,#e2d6fa)',accent:'#4b46d6',cad:'#4b46d6',exp:'#d92f5e'},
+    peach:{...glass,bg:'#fbd9bd',wall:'linear-gradient(175deg,#fde8c9,#fbd9bb 45%,#f8cbb0 80%,#fde0c4)',card:'rgba(255,250,243,.7)',muted:'#66574f',accent:'#c96f04',cad:'#0c858c'},
+    mint:{...glass,bg:'#d6f0e9',wall:'linear-gradient(175deg,#e6f1fc,#d9f0f1 40%,#cdf1e2 75%,#c6efd8)',accent:'#0b9282',cad:'#0878b8',adv:'#128f62'},
+    night:{...dark,bg:'#0b111d',wall:'linear-gradient(165deg,#0b1220,#13244a 45%,#0f2b33 75%,#0a101c)',card:'rgba(255,255,255,.07)',accent:'#2f8fff',cad:'#38b0f5',isDark:true}
+  };
+  return themes[key]||themes.light;
+}
+const pdfEsc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const PDF_ICONS={
+  trip:'<path d="M4 6h16v14H4zM4 10h16M8 4v4M16 4v4"/>',calc:'<path d="M6 3h12v18H6zM9 7h6M9 12h1M14 12h1M9 16h1M14 16h1"/>',
+  'расходы':'<path d="M7 17L17 7M8 7h9v9"/>','аванс':'<path d="M17 7L7 17M16 17H7V8"/>','премия':'<path d="M4 11h16v9H4zM3 8h18v3H3zM12 8v12M12 8c-5 0-5-5-2-4s2 4 2 4zm0 0c5 0 5-5 2-4s-2 4-2 4z"/>'};
+
 function buildTripReportHTML(tripObj, opts){
-  opts = opts || {};
-  const t = tripObj.trip || {};
-  const ops = tripObj.ops || [];
-  const s = calcSummaryFor(tripObj);
-  const today = new Date().toLocaleDateString('ru-RU');
-  const c = getCurs();
-  const tripName = t.tripName || 'Без названия';
-
-  const payTypeName = t.payType==='kadencia' ? 'Каденция (суточные × дни)' : 'Ставка за рейс';
-  const statusLabel = STATUS_MAP[t.status||'active'].label;
-  const dur = (t.dateStart) ? formatDur(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd) : '—';
-  const daysDisp = (t.dateStart && t.dateEnd) ? calcDaysDisp(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd) : 0;
-  const startDT = t.dateStart ? (fmtDate(t.dateStart) + (t.timeStart?' в '+t.timeStart:'')) : '—';
-  const endDT = t.dateEnd ? (fmtDate(t.dateEnd) + (t.timeEnd?' в '+t.timeEnd:'')) : '—';
-
-  let payBlock = '';
-  if (t.payType === 'kadencia') {
-    const daily = parseNum(t.dailyRate);
-    payBlock =
-      `<tr><td>Тип оплаты</td><td><b>${payTypeName}</b></td></tr>` +
-      `<tr><td>Суточные</td><td>${fmt(daily)} EUR/день</td></tr>` +
-      `<tr><td>Режим расчёта</td><td>${KAD_NAMES[t.kadMode||state.kadMode||'half']}</td></tr>` +
-      `<tr><td>Сумма по каденции</td><td><b style="color:#c47d00">${s.stavkaLabel}</b> <span style="color:#888;font-size:11px">(${s.stavkaFormula})</span></td></tr>`;
-  } else {
-    payBlock =
-      `<tr><td>Тип оплаты</td><td><b>${payTypeName}</b></td></tr>` +
-      `<tr><td>Ставка за рейс</td><td><b style="color:#c47d00">${fmt(parseNum(t.stavkaEUR))} EUR</b></td></tr>`;
+  opts=opts||{};
+  const t=tripObj.trip||{},ops=tripObj.ops||[],s=calcSummaryFor(tripObj),c=getCurs();
+  const tripName=pdfEsc(t.tripName||'Без названия');
+  const status=['active','ready','closed'].includes(t.status)?t.status:'active';
+  const isKad=t.payType==='kadencia';
+  const daily=parseNum(t.dailyRate),kad=isKad?calcKadencia(t,daily):null;
+  const money=v=>(v<-0.004?'−':'')+fmt(Math.abs(v));
+  const date=d=>d?pdfEsc(fmtDate(d)):'—';
+  const dt=(d,tm)=>d?pdfEsc(fmtDate(d)+(tm?' '+tm:'')):'—';
+  let duration='—';
+  if(t.dateStart&&t.dateEnd){
+    const m=calcMinutesTotal(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;
+    duration=[d?d+' сут':'',h?h+' ч':'',mm?mm+' мин':''].filter(Boolean).join(' ')||'0 ч';
   }
+  const icon=k=>`<span class="ic"><svg viewBox="0 0 24 24">${PDF_ICONS[k]}</svg></span>`;
+  const card=(cls,ic,title,right,inner)=>`<section class="card ${cls}"><h2>${icon(ic)}<span class="h">${title}</span><span class="sum">${right}</span></h2>${inner}</section>`;
+  const kv=rows=>`<table class="kv">${rows.map(([a,b,cls])=>`<tr class="${cls||''}"><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
+  const rate=v=>parseNum(v)?fmt(parseNum(v)):'—';
 
-  const inputDataBlock =
-    `<h2>📋 Исходные данные рейса</h2>` +
-    `<table><tbody>` +
-    `<tr><td style="width:42%">Название рейса</td><td><b>${tripName}</b></td></tr>` +
-    `<tr><td>Статус</td><td>${statusLabel}</td></tr>` +
-    `<tr style="background:#fafafa"><td colspan="2" style="font-weight:700;color:#c47d00;padding-top:8px">📅 Даты и время</td></tr>` +
-    `<tr><td>Начало</td><td>${startDT}</td></tr>` +
-    `<tr><td>Окончание</td><td>${endDT}</td></tr>` +
-    `<tr><td>Длительность <span style="color:#888;font-size:10px">(DD:HH:MM)</span></td><td><b>${dur}</b>${daysDisp?' <span style="color:#888">('+daysDisp+' дн. к оплате)</span>':''}</td></tr>` +
-    `<tr style="background:#fafafa"><td colspan="2" style="font-weight:700;color:#c47d00;padding-top:8px">💼 Условия оплаты</td></tr>` +
-    payBlock +
-    `<tr style="background:#fafafa"><td colspan="2" style="font-weight:700;color:#c47d00;padding-top:8px">💱 Курсы валют</td></tr>` +
-    `<tr><td>1 EUR в ${c.cur2.name}</td><td>${parseNum(t.rateEURPLN)?fmt(parseNum(t.rateEURPLN))+' '+c.cur2.name:'—'}</td></tr>` +
-    `<tr><td>1 EUR в ${c.cur3.name}</td><td>${parseNum(t.rateEURBYN)?fmt(parseNum(t.rateEURBYN))+' '+c.cur3.name:'—'}</td></tr>` +
-    `<tr style="background:#fafafa"><td colspan="2" style="font-weight:700;color:#c47d00;padding-top:8px">💰 Финансы</td></tr>` +
-    (s.debt?`<tr><td>Долг с прошлых рейсов (учтён при закрытии)</td><td>${fmt(s.debt)} EUR</td></tr>`:'') +
-    (t.tripNote ? `<tr style="background:#fafafa"><td colspan="2" style="font-weight:700;color:#c47d00;padding-top:8px">📝 Примечание</td></tr><tr><td colspan="2" style="white-space:pre-wrap;color:#333;line-height:1.5">${t.tripNote.replace(/</g,'&lt;')}</td></tr>` : '') +
-    `</tbody></table>`;
+  const info=[['Начало',dt(t.dateStart,t.timeStart)],['Окончание',dt(t.dateEnd,t.timeEnd)],['Длительность',duration]];
+  if(isKad){
+    info.push(['Оплата','Каденция'],['Расчёт',KAD_NAMES[kad.mode]+(parseNum(t.kadDaysManual)>0?' · вручную':'')],['Дней к оплате',kadDaysText(kad.days)],['Суточные',fmt(daily)+' EUR']);
+  }else info.push(['Оплата','Ставка за рейс']);
+  info.push([`1 EUR в ${pdfEsc(c.cur2.name)}`,rate(t.rateEURPLN)],[`1 EUR в ${pdfEsc(c.cur3.name)}`,rate(t.rateEURBYN)]);
+  const note=t.tripNote?`<div class="note">${pdfEsc(t.tripNote)}</div>`:'';
 
-  function pdfGroup(title,opType,color){
-    const tops=ops.filter(o=>o.type===opType);if(!tops.length)return'';
-    const draftCount=tops.filter(o=>o.draft).length;
-    const bycat={};tops.forEach(o=>{if(!bycat[o.cat])bycat[o.cat]={sum:0,items:[],hasDraft:false};bycat[o.cat].sum+=o.eur;bycat[o.cat].items.push(o);if(o.draft)bycat[o.cat].hasDraft=true;});
-    const total=tops.reduce((s,o)=>s+o.eur,0);
-    let rows='';
-    Object.entries(bycat).forEach(([cat,data])=>{
-      const draftMark=data.hasDraft?'⚠️ ':'';
-      rows+=`<tr><td style="padding-left:14px">${draftMark}${cat}</td><td style="text-align:right;color:${color};font-weight:700">${fmt(data.sum)} EUR</td></tr>`;
-      if(cat==='Иное')data.items.forEach(op=>{
-        const idx=ops.findIndex(o=>o.id===op.id)+1;
-        const draftTag=op.draft?'<span style="color:#e67e22;font-weight:800">⚠️ ЧЕРНОВИК · </span>':'';
-        rows+=`<tr><td style="padding-left:28px;color:#888;font-size:11px">${draftTag}<span style="color:#999;font-weight:700">№${idx}</span> ↳ ${op.note||'—'} (${fmtDate(op.date)})</td><td style="text-align:right;font-size:11px;color:#888">${fmt(op.sum)} ${op.cur}</td></tr>`;
-      });
-    });
-    const draftBadge=draftCount?`<span style="background:#fff3cd;color:#c47d00;font-size:10px;padding:2px 7px;border-radius:8px;margin-left:6px;font-weight:800">⚠️ ${draftCount} черн.</span>`:'';
-    return`<h2>${title}${draftBadge}</h2><table><thead><tr><th>Категория</th><th style="text-align:right">EUR</th></tr></thead><tbody>${rows}<tr style="background:#f0f0f0"><td><b>Итого</b></td><td style="text-align:right;font-weight:900;color:${color}">${fmt(total)} EUR</td></tr></tbody></table>`;
-  }
+  const calc=[[isKad?'Каденция':'Ставка',money(s.stavka)],['+ Расходы',money(s.expenses)],['+ Премии',money(s.bonus)],['− Аванс',money(s.advance)]];
+  if(s.debt)calc.push(['Долг с прошлых рейсов',money(s.debt)]);
+  calc.push(['Итого на руки',money(s.total)+' EUR','grand']);
+  const formula=isKad?`<div class="note">${pdfEsc(s.stavkaFormula)}</div>`:'';
 
-  // Операции в ПОРЯДКЕ ДОБАВЛЕНИЯ + порядковый № + черновики
-  const opRows = ops.map((op,i)=>{
-    const draftAttr=op.draft?'style="background:#fff7e0"':'';
-    const draftTag=op.draft?'<span style="background:#e67e22;color:#fff;font-size:9px;padding:1px 5px;border-radius:6px;font-weight:800">⚠️ ЧЕРНОВИК</span> ':'';
-    return `<tr ${draftAttr}><td style="text-align:center;color:#999;font-weight:700">${i+1}</td><td>${fmtDate(op.date)}</td><td class="b-${op.type}">${op.type}</td><td>${draftTag}${op.cat}</td><td>${(op.note||'').replace(/</g,'&lt;')||'—'}</td><td style="text-align:right;font-weight:700">${fmt(op.sum)} ${op.cur}</td><td style="text-align:right">${fmt(op.eur)} EUR</td></tr>`;
-  }).join('');
+  const groups=[['расходы','Расходы','g-exp',s.expenses],['аванс','Авансы','g-adv',s.advance],['премия','Премии','g-bon',s.bonus]].map(([type,title,cls,total])=>{
+    const rows=ops.map((o,i)=>({o,n:i+1})).filter(x=>x.o.type===type);
+    if(!rows.length)return'';
+    const body=rows.map(({o,n})=>`<tr class="${o.draft?'draft':''}"><td class="n">${n}</td><td class="d">${o.date?pdfEsc(fmtDate(o.date).slice(0,5)):''}</td><td>${o.draft?'<b class="tag">черновик</b> ':''}${pdfEsc(o.cat)}${o.note?` <span class="m">· ${pdfEsc(o.note)}</span>`:''}</td><td class="r m">${o.cur&&o.cur!=='EUR'?fmt(parseNum(o.sum))+' '+pdfEsc(o.cur):''}</td><td class="r b">${fmt(o.eur)}</td></tr>`).join('');
+    return card(cls,type,`${title} <small>${rows.length}</small>`,fmt(total),`<table class="ops"><thead><tr><th>№</th><th>Дата</th><th>Категория и примечание</th><th class="r">В валюте</th><th class="r">EUR</th></tr></thead><tbody>${body}</tbody></table>`);
+  }).join('')||'<section class="card empty">Операций нет</section>';
 
-  const draftTotal = ops.filter(o=>o.draft).length;
-  const draftWarning = draftTotal>0 ?
-    `<div style="background:#fff7e0;border:2px solid #e67e22;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#7a4f00;font-size:12px"><b>⚠️ Внимание:</b> в этом рейсе <b>${draftTotal}</b> операц.&nbsp;со статусом «черновик» — требуется проверка и доработка.</div>` : '';
-
-  // Колонтитул правый верхний угол: "Рейс N/M · стр.X/Y"
-  const headerCorner = opts.totalTrips
-    ? `<div class="page-corner">${tripName} · Рейс ${opts.tripIndex}/${opts.totalTrips} · стр. <span class="pagenum">${opts.startPage||1}</span></div>`
-    : `<div class="page-corner">${tripName} · стр. <span class="pagenum">1</span></div>`;
-
-  const body = `
-    ${headerCorner}
-    <h1>🚛 Отчёт по рейсу: ${tripName}</h1>
-    <div class="meta">Сформирован: ${today} | <b>${tripName}</b> | ${fmtDate(t.dateStart)||'—'} — ${fmtDate(t.dateEnd)||'—'} | Статус: <b>${statusLabel}</b></div>
-    ${draftWarning}
-    <div class="total-box"><div style="font-size:11px;color:#888;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Итого на руки</div><div class="tv" style="color:${s.total>=0?'#27ae60':'#e74c3c'}">${s.total<0?'−':''}${fmt(Math.abs(s.total))} EUR</div></div>
-    ${inputDataBlock}
-    <div class="sg">
-      <div class="sb"><div class="sl">${t.payType==='kadencia'?'Каденция':'Ставка'}</div><div class="sv" style="color:#e67e22">${fmt(s.stavka)}</div></div>
-      <div class="sb"><div class="sl">Расходы</div><div class="sv" style="color:#e74c3c">${fmt(s.expenses)}</div></div>
-      <div class="sb"><div class="sl">Аванс</div><div class="sv" style="color:#27ae60">${fmt(s.advance)}</div></div>
-      <div class="sb"><div class="sl">Премии</div><div class="sv" style="color:#e67e22">${fmt(s.bonus)}</div></div>
-      <div class="sb"><div class="sl">Дней</div><div class="sv" style="color:#3498db">${s.dDisp}</div></div>
-    </div>
-    ${pdfGroup('💸 Расходы','расходы','#e74c3c')}
-    ${pdfGroup('💰 Авансы','аванс','#27ae60')}
-    ${pdfGroup('🎁 Премии','премия','#e67e22')}
-    <h2>📋 Все операции (${ops.length})</h2>
-    <table><thead><tr><th style="width:36px">№</th><th>Дата</th><th>Тип</th><th>Категория</th><th>Примечание</th><th>Сумма</th><th>EUR</th></tr></thead><tbody>${opRows||'<tr><td colspan="7" style="text-align:center;color:#888">Нет операций</td></tr>'}</tbody></table>
-  `;
-  return body;
+  const drafts=ops.filter(o=>o.draft).length;
+  const nth=opts.totalTrips?` · рейс ${opts.tripIndex} из ${opts.totalTrips}`:'';
+  return `
+    <header class="head">
+      <div class="title"><h1>${tripName}</h1>
+        <div class="sub">${date(t.dateStart)} — ${date(t.dateEnd)} <span class="badge ${status}">${STATUS_MAP[status].label}</span></div>
+        <div class="sub">Полный отчёт сформирован ${new Date().toLocaleDateString('ru-RU')}${nth}</div>
+      </div>
+      <div class="total ${s.total<-0.004?'neg':''}"><small>Итого на руки</small><b>${money(s.total)} EUR</b></div>
+    </header>
+    ${drafts?`<div class="warn">Черновиков в рейсе: ${drafts}. Проверьте их перед сдачей.</div>`:''}
+    <div class="math">${calcLines(tripObj,s).map(l=>`<div>${pdfEsc(l)}</div>`).join('')}</div>
+    <div class="cols">
+      <div class="left">
+        ${card('g-cad','trip','Данные рейса','',kv(info)+note)}
+        ${card('g-cad','calc','Расчёт','',kv(calc)+formula)}
+      </div>
+      <div class="right">${groups}</div>
+    </div>`;
 }
 
 function pdfPageStyles(){
-  return `body{font-family:Arial,sans-serif;font-size:12px;color:#1a1a1a;margin:0;padding:18px;position:relative}
-    h1{font-size:19px;margin-bottom:3px}
-    h2{font-size:13px;margin:14px 0 5px;border-bottom:2px solid #f5a623;padding-bottom:3px;color:#c47d00}
-    .meta{color:#666;font-size:11px;margin-bottom:14px}
-    table{width:100%;border-collapse:collapse;margin-bottom:8px}
-    th{background:#f0f0f0;padding:5px 8px;text-align:left;font-size:11px;text-transform:uppercase}
-    td{padding:5px 8px;border-bottom:1px solid #eee}
-    .total-box{background:#f9f3e3;border:2px solid #f5a623;border-radius:8px;padding:14px;margin:12px 0;text-align:center}
-    .tv{font-size:30px;font-weight:900}
-    .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
-    .sb{background:#f8f8f8;border-radius:4px;padding:8px;text-align:center}
-    .sl{font-size:10px;color:#888;text-transform:uppercase;margin-bottom:2px}
-    .sv{font-size:14px;font-weight:900}
-    .b-расходы{color:#e74c3c;font-weight:700}.b-аванс{color:#27ae60;font-weight:700}.b-премия{color:#e67e22;font-weight:700}
-    .page-corner{position:absolute;top:6px;right:14px;font-size:10px;color:#666;background:#fff7e0;border:1px solid #f5a623;padding:3px 8px;border-radius:6px;font-weight:700;max-width:55%;text-align:right;line-height:1.3}
-    /* Каждый рейс — на отдельной странице. Используем все варианты для совместимости с разными браузерами */
-    .trip-page{position:relative;display:block;page-break-after:always!important;break-after:page!important;page-break-before:auto;break-before:auto}
-    .trip-page:not(:first-child){page-break-before:always!important;break-before:page!important}
-    .trip-page:last-child{page-break-after:auto!important;break-after:auto!important}
-    /* Принудительный разделитель между рейсами для упрямых браузеров */
-    .trip-break{display:block;page-break-after:always!important;break-after:page!important;height:0;visibility:hidden;clear:both}
-    @media screen{
-      /* На экране показываем визуальный разделитель между рейсами */
-      .trip-page+.trip-page{margin-top:30px;border-top:3px dashed #f5a623;padding-top:30px}
-      .trip-break{display:none}
-    }
+  const p=pdfTheme();
+  return `:root{--text:${p.text};--muted:${p.muted};--card:${p.card};--line:${p.line};--rim:${p.rim};--accent:${p.accent};--cad:${p.cad};--exp:${p.exp};--adv:${p.adv};--bon:${p.bon};--bg:${p.bg};--wall:${p.wall}}
+    :root.paper{--text:#0b0b0d;--muted:#6c6e7a;--card:#fff;--line:rgba(95,105,135,.18);--rim:rgba(95,105,135,.25);--cad:#0a72f0;--exp:#d92d35;--adv:#17853f;--bon:#b86200;--bg:#fff;--wall:#fff}
+    *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html{background:var(--bg)}
+    body{margin:0;padding:18px;background:var(--wall);min-height:100vh;color:var(--text);font:10.5px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+    .bar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px}
+    .bar button{border:0;border-radius:12px;padding:10px 18px;font:600 14px -apple-system,Inter,sans-serif;background:var(--accent);color:#fff}
+    .bar button.alt{background:var(--card);color:var(--accent);border:1px solid var(--rim)}
+    .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+    .title{min-width:0}h1{font-size:21px;letter-spacing:-.02em;margin:0 0 2px;overflow-wrap:anywhere}
+    .sub{font-size:10px;color:var(--muted)}
+    .badge{display:inline-block;margin-left:6px;border-radius:9px;padding:0 8px;font-weight:600;color:var(--bon);background:color-mix(in srgb,var(--bon) 16%,transparent)}
+    .badge.ready{color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)}
+    .badge.closed{color:var(--adv);background:color-mix(in srgb,var(--adv) 16%,transparent)}
+    .total{flex:none;text-align:center;border-radius:14px;padding:6px 20px;color:var(--adv);border:1px solid color-mix(in srgb,var(--adv) 40%,transparent);background:color-mix(in srgb,var(--adv) 11%,transparent)}
+    .total.neg{color:var(--exp)}
+    .total small{display:block;font-size:9px;font-weight:700;text-transform:uppercase}.total b{font-size:22px}
+    .warn{border-radius:10px;padding:6px 12px;margin-bottom:8px;color:var(--bon);background:color-mix(in srgb,var(--bon) 14%,transparent);font-weight:600}
+    .math{background:var(--card);border:1px solid var(--rim);border-radius:11px;padding:6px 12px;margin-bottom:9px;text-align:center;color:var(--muted);font-size:10px}
+    .math div:first-child{color:var(--text);font-weight:700;font-size:11px}
+    .cols:after{content:"";display:block;clear:both}
+    .left{float:left;width:33%}.right{margin-left:calc(33% + 9px)}
+    .card{--c:var(--cad);background:var(--card);border:1px solid var(--rim);border-radius:13px;margin-bottom:9px;padding-bottom:3px;box-shadow:0 2px 10px rgba(30,45,90,.08)}
+    .g-exp{--c:var(--exp)}.g-adv{--c:var(--adv)}.g-bon{--c:var(--bon)}
+    .card h2{display:flex;align-items:center;gap:7px;margin:0 0 2px;padding:6px 9px;border-radius:12px 12px 0 0;background:color-mix(in srgb,var(--c) 15%,transparent);font-size:11.5px}
+    .card h2 .h{flex:1}.card h2 small{color:var(--muted);font-weight:500}.card h2 .sum{color:var(--c)}
+    .ic{width:19px;height:19px;border-radius:6px;background:var(--c);display:flex;align-items:center;justify-content:center;flex:none}
+    .ic svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    table{width:calc(100% - 18px);margin:0 9px;border-collapse:collapse}
+    td,th{padding:3px 2px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    tr:last-child td{border-bottom:0}
+    th{font-size:8.5px;font-weight:600;color:var(--muted)}
+    .kv td:first-child{color:var(--muted)}.kv td:last-child{text-align:right;font-weight:600}
+    .kv .grand td{color:var(--text);font-weight:700;font-size:11.5px}
+    .ops .n{color:var(--muted);width:20px}.ops .d{width:34px;white-space:nowrap}
+    .ops td{overflow-wrap:anywhere}.ops .r{text-align:right;white-space:nowrap}
+    .m{color:var(--muted)}.b{font-weight:700}
+    .draft td{background:color-mix(in srgb,var(--bon) 13%,transparent)}.tag{color:var(--bon);font-size:8.5px;text-transform:uppercase}
+    .note{margin:2px 9px 5px;font-size:9.5px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+    .empty{padding:14px;text-align:center;color:var(--muted)}
+    .trip-page+.trip-page{margin-top:26px;border-top:2px dashed var(--line);padding-top:26px}
     @media print{
-      body{padding:8px;margin:0}
-      .page-corner{position:absolute}
-      .trip-page{page-break-after:always!important;break-after:page!important}
-      .trip-page:last-child{page-break-after:auto!important;break-after:auto!important}
-      .trip-page+.trip-page{margin-top:0;border-top:none;padding-top:0}
-      /* Не разрывать таблицы и блоки внутри страницы по возможности */
-      h1,h2{page-break-after:avoid;break-after:avoid}
-      table{page-break-inside:auto}
-      tr{page-break-inside:avoid;break-inside:avoid}
-      .total-box,.sg{page-break-inside:avoid;break-inside:avoid}
+      html,body{background:transparent}body{padding:2mm;min-height:0}.bar{display:none}
+      body:before{content:"";position:fixed;inset:0;z-index:-1;background:var(--wall)}
+      tr,h2,.left .card{break-inside:avoid;page-break-inside:avoid}
+      thead{display:table-header-group}
+      .card{box-shadow:none}
+      .trip-page+.trip-page{margin:0;border:0;padding:0;break-before:page;page-break-before:always}
     }
-    @page{margin:10mm}`;
+    @page{size:A4;margin:7mm}`;
 }
 
-function generatePDF(){
-  const trip=ct();if(!trip){showToast('Нет активного рейса','error');return;}
-  const t=trip.trip;const tripName=t.tripName||'Рейс';
-  const body = buildTripReportHTML(trip, {});
-  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Отчёт: ${tripName}</title><style>${pdfPageStyles()}</style></head><body>
-  <div class="trip-page">${body}</div>
+function pdfDocument(title,pages){
+  const paper=pdfTheme().isDark?`<button class="alt" onclick="document.documentElement.classList.toggle('paper')">Белая бумага</button>`:'';
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=800"><title>${title}</title><style>${pdfPageStyles()}</style></head><body>
+  <div class="bar">${paper}<button onclick="window.print()">Печать / PDF</button></div>
+  ${pages}
   <script>window.onload=()=>window.print()<\/script></body></html>`;
-  openPrintHTML(html);
+}
+
+
+// ===== расчёт «на бумаге»: чтобы каждое действие можно было перепроверить =====
+function calcLines(tripObj,s){
+  const t=tripObj.trip||{},ops=tripObj.ops||[],c=getCurs(),isKad=t.payType==='kadencia';
+  const parts=[`${fmt(s.stavka)} ${isKad?'каденция':'ставка'}`,`+ ${fmt(s.expenses)} расходы`,`+ ${fmt(s.bonus)} премии`,`− ${fmt(s.advance)} аванс`];
+  if(s.debt)parts.push(`${s.debt<0?'−':'+'} ${fmt(Math.abs(s.debt))} долг`);
+  const out=[parts.join(' ')+` = ${s.total<-0.004?'−':''}${fmt(Math.abs(s.total))} EUR`];
+  if(isKad)out.push('Каденция: '+s.stavkaFormula+(s.stavkaFormula.includes('плюс')?`, всего ${fmt(s.stavka)}`:` = ${fmt(s.stavka)}`));
+  const rate=(val,cur,alias,def)=>{
+    if(parseNum(val))return`1 EUR = ${fmt(parseNum(val))} ${cur}`;
+    return ops.some(o=>o.cur===cur||o.cur===alias)?`1 EUR = ${fmt(def)} ${cur} (курс не задан, взят по умолчанию)`:'';
+  };
+  const rates=[rate(t.rateEURPLN,c.cur2.name,'PLN',4.25),rate(t.rateEURBYN,c.cur3.name,'BYN',3.20)].filter(Boolean);
+  if(rates.length)out.push('(курс: '+rates.join(' · ')+')');
+  return out;
+}
+function opsWord(n){const a=n%10,b=n%100;return n+' '+(a===1&&b!==11?'операция':a>=2&&a<=4&&(b<12||b>14)?'операции':'операций');}
+function sumByCategory(ops,type){
+  const m=new Map();
+  ops.filter(o=>o.type===type).forEach(o=>{const x=m.get(o.cat)||{sum:0,n:0};x.sum+=o.eur;x.n++;m.set(o.cat,x);});
+  return[...m.entries()];
+}
+
+// ===== PDF-файл для отправки в мессенджер: краткий или полный =====
+const PDF_W=620,PDF_H=877,PDF_FONT='-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,"Segoe UI",sans-serif';
+function pdfCanvas(P,H){
+  const cv=document.createElement('canvas');cv.width=PDF_W*2;cv.height=H*2;
+  const x=cv.getContext('2d');x.scale(2,2);
+  const g={cv,H,P};
+  g.font=(size,w)=>{x.font=`${w||400} ${size}px ${PDF_FONT}`;};
+  g.width=s=>x.measureText(s).width;
+  g.box=(X,Y,w,h,r,fill,alpha)=>{x.save();x.globalAlpha=alpha==null?1:alpha;x.fillStyle=fill;x.beginPath();
+    x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();x.fill();x.restore();};
+  g.text=(s,X,Y,color,align)=>{x.fillStyle=color||P.text;x.textAlign=align||'left';x.fillText(s,X,Y);};
+  g.wrap=(str,max)=>{const lines=[];String(str).split('\n').forEach(par=>{let line='';par.split(' ').forEach(word=>{
+      const test=line?line+' '+word:word;
+      if(g.width(test)<=max){line=test;return;}
+      if(line)lines.push(line);line=word;
+      while(g.width(line)>max&&line.length>1){let i=line.length-1;while(i>1&&g.width(line.slice(0,i))>max)i--;lines.push(line.slice(0,i));line=line.slice(i);}
+    });lines.push(line);});return lines;};
+  const stops=P.wall.match(/#[0-9a-f]{6}/gi)||[P.bg];
+  if(stops.length>1){const gr=x.createLinearGradient(0,0,0,H);stops.forEach((c,i)=>gr.addColorStop(i/(stops.length-1),c));x.fillStyle=gr;}else x.fillStyle=stops[0];
+  x.fillRect(0,0,PDF_W,H);
+  return g;
+}
+function pdfCardHead(g,X,Y,w,color,title,right){
+  g.box(X,Y,w,26,11,color,.15);g.box(X+9,Y+6,4,14,2,color);
+  g.font(11.5,700);g.text(title,X+19,Y+17);g.text(right,X+w-10,Y+17,color,'right');
+}
+// карточка «название — значение»; возвращает высоту. draw=false — только измерить
+function pdfKvCard(g,X,Y,w,color,title,right,rows,note,size,draw){
+  const lh=size+2.5;
+  const prep=rows.map(([a,b,bold])=>{g.font(size,600);const vw=g.width(b);g.font(size,bold?700:400);return{a:g.wrap(a,Math.max(50,w-30-vw)),b,bold};});
+  g.font(9);const notes=note?g.wrap(note,w-22).slice(0,14):[];
+  const h=28+prep.reduce((n,r)=>n+r.a.length*lh+6,0)+(notes.length?notes.length*11.5+8:0)+4;
+  if(!draw)return h;
+  g.box(X,Y,w,h,11,g.P.card);pdfCardHead(g,X,Y,w,color,title,right);
+  let y=Y+28;
+  prep.forEach((r,i)=>{g.font(size,r.bold?700:400);r.a.forEach((l,k)=>g.text(l,X+11,y+size+2+k*lh,r.bold?g.P.text:g.P.muted));
+    g.font(size,r.bold?700:600);g.text(r.b,X+w-11,y+size+2,g.P.text,'right');y+=r.a.length*lh+6;if(i<prep.length-1)g.box(X+11,y-1,w-22,1,0,g.P.muted,.18);});
+  g.font(9);notes.forEach((l,i)=>g.text(l,X+11,y+12+i*11.5,g.P.muted));
+  return h;
+}
+// шапка: название, итог, расчёт на всю ширину. Возвращает Y под ней
+function pdfHeader(g,tripObj,s,kind,opts){
+  const t=tripObj.trip||{},P=g.P,y=22;
+  const total=(s.total<-0.004?'−':'')+fmt(Math.abs(s.total))+' EUR';
+  g.font(21,700);const tw=Math.max(146,g.width(total)+34),tc=s.total<-0.004?P.exp:P.adv;
+  g.box(PDF_W-20-tw,y,tw,48,13,tc,.13);g.font(9,700);g.text('ИТОГО НА РУКИ',PDF_W-20-tw/2,y+16,tc,'center');g.font(21,700);g.text(total,PDF_W-20-tw/2,y+39,tc,'center');
+  g.font(19,700);const name=g.wrap(t.tripName||'Без названия',PDF_W-52-tw).slice(0,3);
+  name.forEach((l,i)=>g.text(l,20,y+18+i*21));const ly=y+18+(name.length-1)*21;
+  g.font(10);g.text(`${t.dateStart?fmtDate(t.dateStart):'—'} — ${t.dateEnd?fmtDate(t.dateEnd):'—'} · ${STATUS_MAP[t.status||'active'].label}`,20,ly+16,P.muted);
+  g.text(`${kind} отчёт от ${new Date().toLocaleDateString('ru-RU')}`+(opts.total>1?` · рейс ${opts.i} из ${opts.total}`:''),20,ly+30,P.muted);
+  let yy=Math.max(y+48,ly+30)+11;
+  g.font(10.5);const math=[];calcLines(tripObj,s).forEach((l,n)=>g.wrap(l,PDF_W-64).forEach(p=>math.push([p,n])));
+  g.box(20,yy,PDF_W-40,math.length*14.5+12,11,P.card);
+  math.forEach(([l,n],i)=>{g.font(n?10:10.5,n?400:700);g.text(l,PDF_W/2,yy+17+i*14.5,n?P.muted:P.text,'center');});
+  yy+=math.length*14.5+21;
+  const drafts=(tripObj.ops||[]).filter(o=>o.draft).length;
+  if(drafts){g.box(20,yy,PDF_W-40,23,9,P.bon,.15);g.font(10,600);g.text('Черновиков в рейсе: '+drafts,32,yy+15,P.bon);yy+=31;}
+  return yy;
+}
+function pdfTripInfo(t){
+  const isKad=t.payType==='kadencia',daily=parseNum(t.dailyRate),kad=isKad?calcKadencia(t,daily):null,c=getCurs();
+  const dt=(d,tm)=>d?fmtDate(d)+(tm?' '+tm:''):'—';
+  const rows=[['Начало',dt(t.dateStart,t.timeStart)],['Окончание',dt(t.dateEnd,t.timeEnd)]];
+  if(t.dateStart&&t.dateEnd){const m=calcMinutesTotal(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd);
+    rows.push(['Длительность',[Math.floor(m/1440)+' сут',Math.floor(m%1440/60)+' ч',m%60?m%60+' мин':''].filter(Boolean).join(' ')]);}
+  if(isKad)rows.push(['Расчёт',KAD_NAMES[kad.mode].startsWith('Прежний')?'Прежний':KAD_NAMES[kad.mode]],['Дней к оплате',kadDaysText(kad.days)],['Суточные',fmt(daily)+' EUR']);
+  else rows.push(['Оплата','Ставка за рейс']);
+  rows.push([`1 EUR в ${c.cur2.name}`,parseNum(t.rateEURPLN)?fmt(parseNum(t.rateEURPLN)):'—'],[`1 EUR в ${c.cur3.name}`,parseNum(t.rateEURBYN)?fmt(parseNum(t.rateEURBYN)):'—']);
+  return rows;
+}
+const pdfGroups=(P,s)=>[['расходы','Расходы',P.exp,s.expenses],['аванс','Авансы',P.adv,s.advance],['премия','Премии',P.bon,s.bonus]];
+
+// краткий: одна страница, суммы по категориям
+function drawShortPages(tripObj,opts){
+  const P=pdfTheme(),t=tripObj.trip||{},ops=tripObj.ops||[],s=calcSummaryFor(tripObj);
+  const rowsOf=type=>sumByCategory(ops,type).map(([cat,v])=>[`${cat} (${opsWord(v.n)})`,fmt(v.sum)]);
+  const paint=g=>{
+    const y=pdfHeader(g,tripObj,s,'Краткий',opts);
+    const left=pdfKvCard(g,20,y,250,P.cad,'Данные рейса','',pdfTripInfo(t),t.tripNote||'',10.5,true);
+    let ry=y;
+    pdfGroups(P,s).forEach(([type,title,color,sum])=>{const rows=rowsOf(type);if(rows.length)ry+=pdfKvCard(g,280,ry,PDF_W-300,color,title,fmt(sum),rows,'',10.5,true)+10;});
+    return Math.max(y+left,ry)+20;
+  };
+  const need=Math.ceil(paint(pdfCanvas(P,PDF_H)));
+  const g=pdfCanvas(P,Math.max(PDF_H,need));paint(g);
+  return[g.cv];
+}
+// полный: все операции, при необходимости на нескольких листах
+function drawFullPages(tripObj,opts,emit){
+  const P=pdfTheme(),t=tripObj.trip||{},ops=tripObj.ops||[],s=calcSummaryFor(tripObj);
+  const X=218,W=PDF_W-238,BOTTOM=PDF_H-30;
+  let g=pdfCanvas(P,PDF_H),y=pdfHeader(g,tripObj,s,'Полный',opts),page=1;
+  const top=y;
+  y+=pdfKvCard(g,20,y,190,P.cad,'Данные рейса','',pdfTripInfo(t),t.tripNote||'',9.5,true)+10;
+  const calc=[[t.payType==='kadencia'?'Каденция':'Ставка',fmt(s.stavka)],['+ Расходы',fmt(s.expenses)],['+ Премии',fmt(s.bonus)],['− Аванс',fmt(s.advance)]];
+  if(s.debt)calc.push(['Долг',fmt(s.debt)]);
+  calc.push(['Итого на руки',(s.total<0?'−':'')+fmt(Math.abs(s.total)),true]);
+  pdfKvCard(g,20,y,190,P.cad,'Расчёт','',calc,'',9.5,true);
+  y=top;
+  const footer=()=>{g.font(8.5);g.text(`${t.tripName||'Без названия'} · лист ${page}`,PDF_W-20,PDF_H-12,P.muted,'right');};
+  const nextPage=()=>{footer();emit(g.cv);page++;g=pdfCanvas(P,PDF_H);y=22;};
+  pdfGroups(P,s).forEach(([type,title,color,sum])=>{
+    const rows=ops.map((o,i)=>({o,n:i+1})).filter(r=>r.o.type===type).map(({o,n})=>{
+      const cur=o.cur&&o.cur!=='EUR'?fmt(parseNum(o.sum))+' '+o.cur:'';
+      g.font(9.5);const lines=g.wrap((o.draft?'ЧЕРНОВИК · ':'')+o.cat+(o.note?' · '+o.note:''),W-(cur?176:118)).slice(0,8);
+      return{o,n,cur,lines,h:lines.length*12+6};
+    });
+    let start=0,first=true;
+    while(start<rows.length){
+      let end=start,h=44;
+      while(end<rows.length&&y+h+rows[end].h<=BOTTOM){h+=rows[end].h;end++;}
+      if(end===start){nextPage();continue;}
+      g.box(X,y,W,h+2,11,P.card);pdfCardHead(g,X,y,W,color,first?title:title+' (продолжение)',first?fmt(sum):'');
+      g.font(8,600);g.text('№',X+9,y+37,P.muted);g.text('Дата',X+28,y+37,P.muted);g.text('Категория и примечание',X+62,y+37,P.muted);g.text('EUR',X+W-9,y+37,P.muted,'right');
+      let ry=y+43;
+      rows.slice(start,end).forEach(r=>{
+        if(r.o.draft)g.box(X+4,ry,W-8,r.h,4,P.bon,.14);
+        g.box(X+9,ry,W-18,1,0,P.muted,.18);
+        g.font(9.5);g.text(String(r.n),X+9,ry+13,P.muted);g.text(r.o.date?fmtDate(r.o.date).slice(0,5):'',X+28,ry+13);
+        r.lines.forEach((l,k)=>g.text(l,X+62,ry+13+k*12));
+        if(r.cur)g.text(r.cur,X+W-58,ry+13,P.muted,'right');
+        g.font(9.5,700);g.text(fmt(r.o.eur),X+W-9,ry+13,P.text,'right');
+        ry+=r.h;
+      });
+      y+=h+11;start=end;first=false;
+    }
+  });
+  if(!ops.length){g.box(X,y,W,36,11,P.card);g.font(10);g.text('Операций нет',X+W/2,y+22,P.muted,'center');}
+  footer();emit(g.cv);
+}
+// минимальный PDF: по одной картинке на страницу
+function jpegPagesToPdf(list){
+  const enc=new TextEncoder(),chunks=[],offsets=[];let size=0;
+  const push=v=>{const b=typeof v==='string'?enc.encode(v):v;chunks.push(b);size+=b.length;};
+  const obj=(n,body,stream)=>{offsets[n]=size;push(`${n} 0 obj\n${body}\n`);if(stream){push('stream\n');push(stream);push('\nendstream\n');}push('endobj\n');};
+  push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,`<< /Type /Pages /Count ${list.length} /Kids [${list.map((_,i)=>(3+i*3)+' 0 R').join(' ')}] >>`);
+  list.forEach((p,i)=>{
+    const n=3+i*3,w=595,h=Math.round(595*p.h/p.w),draw=enc.encode(`q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`);
+    obj(n,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 ${n+2} 0 R >> >> /Contents ${n+1} 0 R >>`);
+    obj(n+1,`<< /Length ${draw.length} >>`,draw);
+    obj(n+2,`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>`,p.data);
+  });
+  const count=3+list.length*3,xref=size;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for(let n=1;n<count;n++)push(String(offsets[n]).padStart(10,'0')+' 00000 n \n');
+  push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const out=new Uint8Array(size);let p=0;chunks.forEach(b=>{out.set(b,p);p+=b.length;});
+  return out;
+}
+function reportPdfBytes(trips,full){
+  const pages=[];
+  // картинку сразу сжимаем и освобождаем холст: на iPhone память под холсты ограничена
+  const emit=cv=>{
+    const bin=atob(cv.toDataURL('image/jpeg',0.9).split(',')[1]),data=new Uint8Array(bin.length);
+    for(let k=0;k<bin.length;k++)data[k]=bin.charCodeAt(k);
+    pages.push({data,w:cv.width,h:cv.height});cv.width=cv.height=0;
+  };
+  trips.forEach((t,i)=>{const o={i:i+1,total:trips.length};if(full)drawFullPages(t,o,emit);else drawShortPages(t,o).forEach(emit);});
+  return jpegPagesToPdf(pages);
+}
+function pdfFileName(label){return('Отчет '+label).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,80)+'.pdf';}
+// системное окно «Поделиться» (Viber, WhatsApp, Telegram, почта…); если его нет — скачиваем файл
+let _readyFile=null;
+function sharePdf(bytes,name){shareFile(new File([bytes],name,{type:'application/pdf'}),false);}
+function shareFile(file,retry){
+  const save=()=>{const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+    showToast('Отправка здесь недоступна, PDF сохранён в файлы','success');};
+  if(!(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})))return save();
+  navigator.share({files:[file]}).catch(e=>{
+    if(e&&e.name==='AbortError')return;
+    // большой файл готовился долго и система просит нажать ещё раз
+    if(e&&e.name==='NotAllowedError'&&!retry){_readyFile=file;openModal('pdfReadyModal');return;}
+    save();
+  });
+}
+function shareReady(){const f=_readyFile;_readyFile=null;closeModal('pdfReadyModal');if(f)shareFile(f,true);}
+
+// ===== окно «Печать и отправка» =====
+const PRINT_STATUS={active:'В работе',ready:'К сдаче',closed:'Закрытые',all:'Все рейсы'};
+let _printOne=null,_printKey='ready';
+function tripsByStatus(key){
+  let trips=(state.trips||[]).slice();
+  if(key!=='all')trips=trips.filter(t=>(t.trip.status||'active')===key);
+  const time=t=>t.trip.dateStart?new Date(t.trip.dateStart).getTime():0;
+  return trips.sort((a,b)=>time(b)-time(a));
+}
+const ripsWord=n=>n+' '+(n%10===1&&n%100!==11?'рейс':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'рейса':'рейсов');
+function renderPrintWindow(){
+  let html;
+  if(_printOne)html=`<div class="pw-sub">${pdfEsc(_printOne.trip.tripName||'Без названия')}</div>`;
+  else html='<div class="pw-sub">Какие рейсы?</div><div class="pw-list" role="radiogroup">'+Object.keys(PRINT_STATUS).map(k=>{
+    const n=tripsByStatus(k).length;
+    return`<button type="button" role="radio" aria-checked="${k===_printKey}" class="pw-row${k===_printKey?' on':''}" onclick="pickPrintStatus('${k}')" ${n?'':'disabled'}><i></i><span>${PRINT_STATUS[k]}</span><em>${ripsWord(n)}</em></button>`;
+  }).join('')+'</div>';
+  html+=`<div class="pw-actions"><button type="button" class="pw-send" onclick="sendShort()">Отправить</button><button type="button" class="pw-print" onclick="printFull()"><svg class="i" aria-hidden="true"><use href="#i-printer"/></svg> Печать</button></div>`;
+  document.getElementById('printByStatusContent').innerHTML=html;
+}
+function pickPrintStatus(k){_printKey=k;renderPrintWindow();}
+function openPrintWindow(one){
+  _printOne=one;
+  if(!one&&!tripsByStatus(_printKey).length)_printKey=Object.keys(PRINT_STATUS).find(k=>tripsByStatus(k).length)||'all';
+  renderPrintWindow();openModal('printByStatusModal');
+}
+function openPrintByStatusModal(){
+  if(!(state.trips||[]).length){showToast('Пока нет рейсов','error');return;}
+  openPrintWindow(null);
+}
+function generatePDF(){const trip=ct();if(!trip){showToast('Нет активного рейса','error');return;}openPrintWindow(trip);}
+function printSelection(){
+  if(_printOne)return{trips:[_printOne],label:_printOne.trip.tripName||'рейс'};
+  return{trips:tripsByStatus(_printKey),label:PRINT_STATUS[_printKey]};
+}
+// печать — всегда полный отчёт
+function printFull(){
+  const{trips,label}=printSelection();if(!trips.length){showToast('Нет рейсов с этим статусом','error');return;}
+  closeModal('printByStatusModal');
+  const many=!_printOne;
+  const pages=trips.map((t,i)=>`<div class="trip-page">${buildTripReportHTML(t,many?{tripIndex:i+1,totalTrips:trips.length}:{})}</div>`).join('');
+  openPrintHTML(pdfDocument((many?'Массовая печать: ':'Отчёт: ')+pdfEsc(label),pages));
+}
+// отправка — всегда краткий отчёт
+function sendShort(){
+  const{trips,label}=printSelection();if(!trips.length){showToast('Нет рейсов с этим статусом','error');return;}
+  closeModal('printByStatusModal');
+  try{sharePdf(reportPdfBytes(trips,false),pdfFileName(label));}
+  catch(e){console.error(e);showToast('Не удалось подготовить PDF','error');}
 }
 
 function openPrintHTML(html){
@@ -6007,51 +6279,6 @@ function openPrintHTML(html){
 }
 
 // ===== Печать всех рейсов с заданным статусом =====
-function openPrintByStatusModal(){
-  const all=state.trips||[];
-  const counts={active:0,ready:0,closed:0};
-  all.forEach(t=>{const st=t.trip.status||'active';if(counts[st]!==undefined)counts[st]++;});
-  const list=[
-    {key:'active',label:'В работе',count:counts.active},
-    {key:'ready',label:'К сдаче',count:counts.ready},
-    {key:'closed',label:'Закрыт',count:counts.closed},
-    {key:'all',label:'Все рейсы',count:all.length}
-  ];
-  const html=list.map(it=>`
-    <button class="print-status-btn" onclick="printTripsByStatus('${it.key}')" ${it.count===0?'disabled style="opacity:0.4;cursor:not-allowed"':''}>
-      <span class="print-status-btn-icon"><svg class="i" aria-hidden="true"><use href="#i-printer"/></svg></span>
-      <span style="flex:1;text-align:left">${it.label}</span>
-      <span class="print-status-btn-count">${it.count} рейс${it.count===1?'':(it.count>=2&&it.count<=4?'а':'ов')}</span>
-    </button>
-  `).join('');
-  document.getElementById('printByStatusContent').innerHTML=html;
-  document.getElementById('printByStatusModal').classList.add('open');
-}
-function printTripsByStatus(statusKey){
-  let trips = (state.trips||[]).slice();
-  if(statusKey!=='all')trips=trips.filter(t=>(t.trip.status||'active')===statusKey);
-  if(!trips.length){showToast('Нет рейсов с этим статусом','error');return;}
-  // Сортируем по дате старта (по убыванию — свежие сверху)
-  trips.sort((a,b)=>{
-    const da=a.trip.dateStart?new Date(a.trip.dateStart).getTime():0;
-    const db=b.trip.dateStart?new Date(b.trip.dateStart).getTime():0;
-    return db-da;
-  });
-  const total=trips.length;
-  const pages=trips.map((t,i)=>{
-    const body=buildTripReportHTML(t,{tripIndex:i+1,totalTrips:total,startPage:i+1});
-    // Между рейсами — принудительный разделитель (для надёжности переноса страницы)
-    const sep=i<total-1?'<div class="trip-break"></div>':'';
-    return `<div class="trip-page">${body}</div>${sep}`;
-  }).join('');
-  const statusName = statusKey==='active'?'В работе':statusKey==='ready'?'К сдаче':statusKey==='closed'?'Закрытые':'Все';
-  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Массовая печать: ${statusName}</title><style>${pdfPageStyles()}</style></head><body>
-  ${pages}
-  <script>window.onload=()=>window.print()<\/script></body></html>`;
-  closeModal('printByStatusModal');
-  openPrintHTML(html);
-  showToast(`Подготовлено ${total} рейс(ов) к печати`,'success');
-}
 
 // ===== TOAST =====
 let toastTimer;
