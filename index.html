@@ -1485,8 +1485,8 @@ body.ops-editor-on #screen-ops .op-row-chev{display:none}
 #screen-settings .card-title{display:flex;align-items:center;gap:9px;margin:0 -12px 9px!important;padding:7px 11px;border-radius:14px 14px 0 0;background:rgba(0,122,255,.09);color:var(--text)!important;font-size:14px!important;font-weight:700!important;text-transform:none!important;letter-spacing:0!important}
 #screen-settings .card-title>.tile{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:6px;margin:0}
 #screen-settings .card-title .tile .i{width:15px;height:15px}
-#screen-settings .card:nth-of-type(1) .card-title{background:rgba(255,149,0,.11)}
-#screen-settings .card:nth-of-type(4) .card-title{background:rgba(52,199,89,.11)}
+
+#screen-settings .card:has(#cur2Name) .card-title{background:rgba(52,199,89,.11)}
 #screen-settings .settings-subgroup-label{font-size:10.5px!important;font-weight:600;text-transform:uppercase;color:var(--muted);margin:8px 0 4px}
 #screen-settings input.settings-input,#screen-settings input[type=time],#screen-settings select{background:var(--input-bg)!important;border:1px solid var(--field)!important;border-radius:8px!important;height:34px;min-height:34px;font-size:14px}
 #screen-settings input[type=time]{padding:0 8px}
@@ -1579,6 +1579,121 @@ body.ops-editor-on #screen-ops .op-row-chev{display:none}
 .toast{background:var(--card)!important}
 </style>
 <style id="trip-fix">#dateOrderWarn:not([hidden]){margin:2px 0 7px;padding:7px 10px;border-radius:8px;background:rgba(255,59,48,.1);color:var(--red);font-size:12px;font-weight:600}</style>
+<style id="glass">
+/* выбор оформления */
+#skinCard .skin-new{margin-left:auto;font-size:10px;font-weight:700;color:#fff;background:linear-gradient(135deg,#a45cf0,#5b6cf5);border-radius:10px;padding:2px 9px}
+#screen-settings .card:has(#cur2Name)>.card-title{margin:0 -12px 4px!important}
+#skinCard .skin-hint{font-size:12px;line-height:1.35;color:var(--muted);margin-bottom:8px}
+.skin-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.skin{border:0;background:none;padding:0;cursor:pointer;color:var(--text);min-width:0}
+.skin-pic{display:flex;flex-direction:column;justify-content:center;gap:4px;height:46px;border-radius:11px;padding:0 9px;border:1px solid rgba(128,128,140,.3)}
+.skin-pic i{display:block;height:7px;border-radius:4px;background:rgba(255,255,255,.8)}
+.skin-pic i:nth-child(2){width:72%}.skin-pic i:nth-child(3){width:45%;background:var(--dot,#007aff)}
+.skin-name{display:block;font-size:11px;font-weight:550;margin-top:3px}
+.skin.active .skin-pic{box-shadow:0 0 0 2.5px var(--accent)}
+.skin.active .skin-name{color:var(--accent);font-weight:700}
+.skin-light{background:#f2f2f7}.skin-light i{background:#fff}
+.skin-dark{background:#000}.skin-dark i{background:#2c2c2e}.skin-dark i:nth-child(3){background:#0a84ff}
+.skin-auto{background:linear-gradient(115deg,#f2f2f7 50%,#000 50%)}.skin-auto i{background:#8e8e93}
+.skin-night{background:radial-gradient(circle at 80% 20%,#15565a,transparent 60%),linear-gradient(160deg,#0b1220,#152341)}.skin-night i{background:rgba(255,255,255,.16)}.skin-night i:nth-child(3){background:#2f8fff}
+.skin-sky{background:linear-gradient(160deg,#cfe6fb,#d3f0e6 55%,#f8e9d8)}
+.skin-lav{background:linear-gradient(160deg,#ddcdfb,#cfdcfb 55%,#ddc9fa);--dot:#4b46d6}
+.skin-peach{background:linear-gradient(160deg,#fde0b8,#f8bfa4);--dot:#e8890c}
+.skin-mint{background:linear-gradient(160deg,#d5eafb,#b4ecd0);--dot:#0f9f8a}
+
+/* ===== стеклянные темы ===== */
+:root[data-glass]{
+  --card:rgba(255,255,255,.62);--card2:rgba(120,125,160,.11);--input-bg:rgba(255,255,255,.55);
+  --field:rgba(105,115,145,.22);--line:rgba(95,105,135,.15);--border:rgba(95,105,135,.16);
+  --bar:rgba(255,255,255,.68);--seg:rgba(120,125,160,.13);--seg-on:rgba(255,255,255,.95);
+  --text:#121829;--muted:#596074;--accent:#0a72f0;--green:#1f9e50;--red:#e8343c;--blue:#0a6cdc;--orange:#ee8c0a;
+  --rim:rgba(255,255,255,.85);--shade:0 4px 18px rgba(50,70,120,.10);
+}
+:root[data-glass="sky"]{--bg:#e6f1f8;--nav-on:#0a72f0;--cad:#0a72f0;
+  --wall:radial-gradient(90% 45% at 0% 30%,rgba(190,240,215,.75),transparent),radial-gradient(90% 40% at 100% 20%,rgba(200,238,232,.8),transparent),linear-gradient(175deg,#e8f1fc 0%,#dcecf8 40%,#e2eef6 68%,#f9eee0 100%)}
+:root[data-glass="lav"]{--bg:#e3dcf8;--nav-on:#4b46d6;--cad:#4b46d6;--red:#d92f5e;
+  --wall:radial-gradient(90% 45% at 0% 65%,rgba(214,190,250,.8),transparent),radial-gradient(80% 40% at 100% 35%,rgba(196,214,252,.85),transparent),linear-gradient(175deg,#eadffd 0%,#d9defb 45%,#e2d6fa 100%)}
+:root[data-glass="peach"]{--bg:#fbd6b8;--nav-on:#d97a06;--cad:#0c858c;--muted:#66574f;--card:rgba(255,250,243,.62);--bar:rgba(255,246,238,.7);
+  --wall:radial-gradient(90% 50% at 0% 75%,rgba(246,170,145,.75),transparent),radial-gradient(70% 40% at 100% 5%,rgba(246,178,150,.7),transparent),linear-gradient(175deg,#fde8c9 0%,#fbd9bb 45%,#f8c8ac 80%,#fde0c4 100%)}
+:root[data-glass="mint"]{--bg:#d6f0e9;--nav-on:#0b9282;--cad:#0878b8;--green:#128f62;
+  --wall:radial-gradient(100% 45% at 100% 100%,rgba(170,238,200,.9),transparent),radial-gradient(80% 40% at 0% 40%,rgba(190,242,214,.85),transparent),linear-gradient(175deg,#e6f1fc 0%,#d9f0f1 40%,#cdf1e2 75%,#c6efd8 100%)}
+:root[data-glass="night"]{--bg:#0b111d;--nav-on:#2f8fff;--cad:#38b0f5;
+  --card:rgba(255,255,255,.07);--card2:rgba(255,255,255,.08);--input-bg:rgba(255,255,255,.07);--field:rgba(255,255,255,.16);--line:rgba(255,255,255,.11);--border:rgba(255,255,255,.13);
+  --bar:rgba(34,42,60,.74);--seg:rgba(255,255,255,.08);--seg-on:rgba(255,255,255,.2);--rim:rgba(255,255,255,.14);--shade:0 4px 18px rgba(0,0,0,.3);
+  --text:#fff;--muted:#a3abbd;--accent:#2f8fff;--green:#3ad98a;--red:#ff665f;--blue:#48a8ff;--orange:#ffb32e;
+  --wall:radial-gradient(55% 30% at 95% 22%,rgba(22,92,92,.65),transparent),radial-gradient(65% 30% at 0% 52%,rgba(30,62,140,.6),transparent),radial-gradient(60% 25% at 55% 6%,rgba(30,70,130,.5),transparent),linear-gradient(175deg,#0a0f1a,#0d1526 50%,#0a101c)}
+
+:root[data-glass] body{background:transparent!important}
+:root[data-glass] body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--wall)}
+html[data-glass]{background:var(--bg)}
+:root[data-glass] .content,:root[data-glass] .screen,:root[data-glass] #app{background:transparent!important}
+:root[data-glass] #adminWrap,:root[data-glass] #adminTripView,:root[data-glass] #pendingWrap,:root[data-glass] .modal{background:var(--wall),var(--bg)!important}
+:root[data-glass] .trips-header{background:var(--bar)!important;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+
+/* шапка-капсула */
+:root[data-glass] .header{background:transparent!important;border:0!important;box-shadow:none!important;padding:calc(6px + env(safe-area-inset-top)) 0 0!important}
+:root[data-glass] .header-top{margin:0 9px 6px!important;padding:7px 8px 7px 14px!important;background:var(--bar);border:1px solid var(--rim);border-radius:26px;box-shadow:var(--shade);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%)}
+:root[data-glass] .header>div:last-child{border-top:0;border-bottom:1px solid var(--line);padding:4px 15px 8px}
+
+/* нижнее меню */
+:root[data-glass] .nav{left:8px;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));padding:0 4px!important;border:1px solid var(--rim)!important;border-radius:30px;background:var(--bar)!important;box-shadow:var(--shade)!important;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+:root[data-glass] .nav-btn{color:#8b8f9c!important}
+:root[data-glass] .nav-btn.active{color:var(--nav-on)!important}
+:root[data-glass] .nav-btn .cut{stroke:var(--bg)}
+:root[data-glass] .content{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+:root[data-glass] .fab{bottom:calc(80px + env(safe-area-inset-bottom));background:var(--nav-on)!important}
+
+/* стеклянные карточки */
+:root[data-glass] .sum-card,:root[data-glass] #screen-summary .group-card,:root[data-glass] #screen-trip .card,:root[data-glass] #screen-settings .card,:root[data-glass] .ops-card,:root[data-glass] #opsList,:root[data-glass] #screen-trips .trip-list-item,:root[data-glass] .trips-grand-total,:root[data-glass] .status-total-card,:root[data-glass] #adminWrap .driver-card,:root[data-glass] #adminWrap .admin-stat-box{background:var(--card)!important;border:1px solid var(--rim)!important;box-shadow:var(--shade)!important;border-radius:18px!important}
+:root[data-glass] #screen-ops .op-row{background:transparent!important}
+
+/* отчёт */
+:root[data-glass] #screen-summary .btn-green{background:linear-gradient(160deg,#4fd07c,#22a555)!important;border:1px solid rgba(255,255,255,.35)!important;box-shadow:0 4px 12px rgba(30,165,85,.35)}
+:root[data-glass] .sum-total{border-color:color-mix(in srgb,var(--green) 40%,transparent);background:linear-gradient(170deg,color-mix(in srgb,var(--green) 17%,transparent),color-mix(in srgb,var(--green) 7%,transparent));box-shadow:inset 0 1px 0 var(--rim),inset 0 -3px 8px color-mix(in srgb,var(--green) 16%,transparent);border-radius:14px}
+:root[data-glass="night"] .sum-total{box-shadow:inset 0 -2px 10px rgba(58,217,138,.35),0 0 14px rgba(58,217,138,.14)}
+:root[data-glass] #screen-summary .group-card{border-left-width:1px!important}
+:root[data-glass] #screen-summary .group-card:not(.g-exp):not(.g-adv):not(.g-bon){--c:var(--cad)}
+:root[data-glass] #screen-summary .group-card{--tint:color-mix(in srgb,var(--c) 15%,transparent)}
+:root[data-glass] #screen-summary .group-title{padding:9px 12px}
+:root[data-glass] #screen-summary .g-name .tile{width:26px;height:26px;border-radius:8px;box-shadow:0 3px 9px color-mix(in srgb,var(--c) 40%,transparent)}
+:root[data-glass] #screen-summary .group-row{margin:0 12px}
+
+/* рейс и настройки */
+:root[data-glass] #screen-trip .card-title,:root[data-glass] #screen-settings .card-title{border-radius:17px 17px 0 0;margin-left:-12px!important;margin-right:-12px!important}
+:root[data-glass] #screen-trip .card:has(#tripName) .card-title{background:color-mix(in srgb,var(--cad) 15%,transparent)!important}
+:root[data-glass] #screen-trip .card:has(#tripName) .card-title .tile{background:var(--cad)!important}
+:root[data-glass] #screen-trip .field input,:root[data-glass] #screen-trip .field textarea{box-shadow:inset 0 1px 4px rgba(40,55,100,.10);border-radius:10px}
+:root[data-glass] #screen-trip #tripNote,:root[data-glass] #stavkaFields input,:root[data-glass] #kadenciaFields input,:root[data-glass] #screen-trip .field-row:has(#rateEURPLN) input{box-shadow:none}
+:root[data-glass] #screen-trip .status-btn{box-shadow:0 2px 7px rgba(50,70,120,.10);border-radius:10px}
+:root[data-glass] #screen-trip .pay-btn.active,:root[data-glass] #screen-ops .filter-tab.active{background:var(--seg-on)!important}
+:root[data-glass] #screen-trip #btnManualSave{background:linear-gradient(170deg,#f0a23a,#d2740c)!important;border:1px solid rgba(255,255,255,.35)!important;box-shadow:0 5px 14px rgba(210,116,12,.3)!important}
+:root[data-glass] #screen-settings input.settings-input,:root[data-glass] #screen-settings input[type=time]{border-radius:10px!important}
+:root[data-glass] #screen-settings .card:last-child .card-title{display:none}
+:root[data-glass] .modal .field input,:root[data-glass] .modal .field select,:root[data-glass] .modal .field textarea{background:var(--input-bg)!important}
+:root[data-glass] .toast{background:var(--bar)!important}
+:root[data-glass="night"] .modal select option{color:#000}
+</style>
+<style id="inputs-kb">
+/* заметные поля ввода: ставка, суточные, курсы, расчёт */
+:root #screen-trip #stavkaEUR#stavkaEUR,:root #screen-trip #dailyRate#dailyRate,:root #screen-trip #rateEURPLN#rateEURPLN,:root #screen-trip #rateEURBYN#rateEURBYN{
+  height:36px;min-height:36px;padding:0 10px!important;text-align:right;font-size:16px!important;font-weight:700;color:var(--text)!important;border-radius:10px!important;
+  background:color-mix(in srgb,var(--accent) 11%,transparent)!important;border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent)!important;box-shadow:none!important}
+:root #screen-trip #stavkaEUR#stavkaEUR,:root #screen-trip #dailyRate#dailyRate{flex:0 0 132px;width:132px;margin-left:auto}
+:root #screen-trip #rateEURPLN#rateEURPLN:placeholder-shown,:root #screen-trip #rateEURBYN#rateEURBYN:placeholder-shown{background:color-mix(in srgb,var(--orange) 14%,transparent)!important;border-color:var(--orange)!important}
+:root #screen-trip #stavkaEUR#stavkaEUR:focus,:root #screen-trip #dailyRate#dailyRate:focus,:root #screen-trip #rateEURPLN#rateEURPLN:focus,:root #screen-trip #rateEURBYN#rateEURBYN:focus{border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)!important}
+#screen-trip #rateEURPLN::placeholder,#screen-trip #rateEURBYN::placeholder{font-weight:500;font-size:13px}
+:root #screen-trip #kadRow#kadRow{width:100%;margin:3px 0 6px;padding:5px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 11%,transparent);border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent)}
+#screen-trip #kadRow>i{color:var(--accent);font-weight:700}
+:root #screen-trip .field-row:has(#rateEURPLN){padding:6px 0}
+/* закрытый рейс: поля не редактируются */
+body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip #dailyRate#dailyRate,body.trip-locked #screen-trip #rateEURPLN#rateEURPLN,body.trip-locked #screen-trip #rateEURBYN#rateEURBYN,body.trip-locked #screen-trip #kadRow#kadRow{background:var(--card2)!important;border-color:transparent!important}
+/* кнопка «Готово» над клавиатурой */
+#kbBar{position:fixed;left:0;right:0;bottom:0;z-index:10000;display:none;align-items:center;justify-content:space-between;gap:12px;padding:6px 10px 6px 16px;background:var(--bar);border-top:1px solid var(--line);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+#kbBar.show{display:flex}
+#kbBar span{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#kbBar button{flex:none;border:0;border-radius:10px;background:var(--accent);color:#fff;font:700 15px var(--font);padding:8px 22px}
+</style>
+<style id="kad-hours">.kad-line select{width:auto!important;min-width:84px;flex:none;height:34px;min-height:34px;border-radius:10px!important;padding:0 10px!important;font:700 15px var(--font);color:var(--text);background-color:color-mix(in srgb,var(--accent) 11%,transparent)!important;border:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent)!important;text-align:center}</style>
 <style id="login-screen">
 #authWrap{--bg:#0f1117;--card:#1a1d27;--card2:#222535;--accent:#f5a623;--green:#2ecc71;--red:#e74c3c;--blue:#3498db;--text:#f0f0f0;--muted:#7a7f99;--border:#2e3147;--input-bg:#12141e;--radius:14px;--radius-sm:8px;font-family:'Nunito',sans-serif;position:fixed;inset:0;background:var(--bg);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px}
 #authWrap.hidden{display:none}
@@ -1874,6 +1989,22 @@ body.ops-editor-on #screen-ops .op-row-chev{display:none}
       <div class="section-title" style="margin-bottom:2px">Настройки</div>
       <div class="settings-hint" style="margin-bottom:10px">Категории операций, валюты, тема, расчёты, печать и резервное копирование.</div>
 
+      <!-- ===== ОФОРМЛЕНИЕ ===== -->
+      <div class="card" id="skinCard">
+        <div class="card-title"><span class="tile t-purple"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg></span>Оформление<span class="skin-new">Новые темы</span></div>
+        <div class="skin-hint">Внешний вид приложения можно менять. Нажмите на вариант, и он применится сразу.</div>
+        <div class="skin-grid">
+          <button type="button" class="skin" data-theme-btn="light" onclick="setTheme('light')"><span class="skin-pic skin-light"><i></i><i></i><i></i></span><span class="skin-name">Светлая</span></button>
+          <button type="button" class="skin" data-theme-btn="dark" onclick="setTheme('dark')"><span class="skin-pic skin-dark"><i></i><i></i><i></i></span><span class="skin-name">Тёмная</span></button>
+          <button type="button" class="skin" data-theme-btn="auto" onclick="setTheme('auto')"><span class="skin-pic skin-auto"><i></i><i></i><i></i></span><span class="skin-name">Авто</span></button>
+          <button type="button" class="skin" data-theme-btn="night" onclick="setTheme('night')"><span class="skin-pic skin-night"><i></i><i></i><i></i></span><span class="skin-name">Ночь</span></button>
+          <button type="button" class="skin" data-theme-btn="sky" onclick="setTheme('sky')"><span class="skin-pic skin-sky"><i></i><i></i><i></i></span><span class="skin-name">Небо</span></button>
+          <button type="button" class="skin" data-theme-btn="lav" onclick="setTheme('lav')"><span class="skin-pic skin-lav"><i></i><i></i><i></i></span><span class="skin-name">Лаванда</span></button>
+          <button type="button" class="skin" data-theme-btn="peach" onclick="setTheme('peach')"><span class="skin-pic skin-peach"><i></i><i></i><i></i></span><span class="skin-name">Персик</span></button>
+          <button type="button" class="skin" data-theme-btn="mint" onclick="setTheme('mint')"><span class="skin-pic skin-mint"><i></i><i></i><i></i></span><span class="skin-name">Мята</span></button>
+        </div>
+      </div>
+
       <!-- ===== КАТЕГОРИИ ОПЕРАЦИЙ (раскрывающиеся) ===== -->
       <div class="card">
         <div class="card-title"><span class="tile t-orange"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg></span>Категории операций</div>
@@ -1935,25 +2066,17 @@ body.ops-editor-on #screen-ops .op-row-chev{display:none}
 
       <!-- ===== ВНЕШНИЙ ВИД + КАДЕНЦИЯ + ПЕЧАТЬ (объединено) ===== -->
       <div class="card">
-        <div class="card-title"><span class="tile t-gray"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></span>Расчёты, тема и печать</div>
-
-        <div class="settings-subgroup-label">Тема оформления</div>
-        <div class="theme-row" style="margin-bottom:10px">
-          <button class="theme-btn" data-theme-btn="light" onclick="setTheme('light')">
-            <span class="theme-btn-icon"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg></span><span>Светлая</span>
-          </button>
-          <button class="theme-btn" data-theme-btn="dark" onclick="setTheme('dark')">
-            <span class="theme-btn-icon"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></span><span>Тёмная</span>
-          </button>
-          <button class="theme-btn" data-theme-btn="auto" onclick="setTheme('auto')">
-            <span class="theme-btn-icon"><svg class="i" aria-hidden="true"><use href="#i-auto"/></svg></span><span>Авто</span>
-          </button>
-        </div>
+        <div class="card-title"><span class="tile t-gray"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></span>Расчёты и печать</div>
 
         <div class="settings-subgroup-label">Расчёт каденции для новых рейсов</div>
-        <div class="theme-row"><button type="button" class="theme-btn" data-kadpref="hours" onclick="setKadPref('mode','hours')">По часам</button><button type="button" class="theme-btn" data-kadpref="fullplus" onclick="setKadPref('mode','fullplus')">Календарные</button><button type="button" class="theme-btn" data-kadpref="halves" onclick="setKadPref('mode','halves')">С половинами</button></div>
+        <div class="theme-row"><button type="button" class="theme-btn" data-kadpref="hours" onclick="setKadPref('mode','hours')">По часам</button><button type="button" class="theme-btn" data-kadpref="fullplus" onclick="setKadPref('mode','fullplus')">Календарные</button><button type="button" class="theme-btn" data-kadpref="period" onclick="setKadPref('mode','period')">С половинами</button></div>
         <div class="kad-note" id="kadPrefHint"></div>
-        <div id="kadPrefBounds"><div class="kad-line"><span>Половина, если выезд с</span><input type="time" id="kadPrefOut" onchange="setKadPref('out',this.value)"></div><div class="kad-line"><span>Половина, если возвращение до</span><input type="time" id="kadPrefIn" onchange="setKadPref('in',this.value)"></div></div>
+        <div id="kadPrefHours">
+          <div class="settings-subgroup-label">Режим «С половинами»: остаток часов после полных суток</div>
+          <div class="kad-line"><span>Полсуток, если остаток от</span><select id="kadPrefHalfH" onchange="setKadPref('halfH',this.value)"></select></div>
+          <div class="kad-line"><span>Целые сутки, если остаток от</span><select id="kadPrefFullH" onchange="setKadPref('fullH',this.value)"></select></div>
+          <div class="kad-note" id="kadPrefExample" style="display:block;font-size:11.5px;line-height:1.4;color:var(--muted);margin:4px 0 6px"></div>
+        </div>
         <label class="kad-line"><span>Спрашивать при создании рейса</span><span class="ops-editor-toggle"><input type="checkbox" id="kadAsk" onchange="setKadPref('ask',this.checked)"><span class="ops-editor-slider"></span></span></label>
 
         <div class="settings-subgroup-label">Массовая печать рейсов</div>
@@ -3547,9 +3670,15 @@ function getEffectiveTheme(pref){
   return pref;
 }
 
+// Стеклянные темы: ключ -> базовый режим и цвет системной панели
+const SKINS = {sky:['light','#e4f1fb'],lav:['light','#e8ddfb'],peach:['light','#fde5c9'],mint:['light','#e2f1fb'],night:['dark','#0b111d']};
+
 function applyTheme(){
   const pref = getThemePref();
-  const effective = getEffectiveTheme(pref);
+  const skin = SKINS[pref];
+  const effective = skin ? skin[0] : getEffectiveTheme(pref);
+  if(skin) document.documentElement.setAttribute('data-glass',pref);
+  else document.documentElement.removeAttribute('data-glass');
   if(effective === 'light'){
     document.documentElement.setAttribute('data-theme','light');
   } else {
@@ -3557,7 +3686,7 @@ function applyTheme(){
   }
   // Обновляем цвет шапки браузера
   const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute('content', effective==='light' ? '#f2f2f7' : '#000000');
+  if(meta) meta.setAttribute('content', skin ? skin[1] : (effective==='light' ? '#f2f2f7' : '#000000'));
   // Обновляем UI кнопок (если они уже отрисованы)
   document.querySelectorAll('[data-theme-btn]').forEach(b=>{
     b.classList.toggle('active', b.dataset.themeBtn === pref);
@@ -3568,7 +3697,7 @@ window.setTheme = function(pref){
   localStorage.setItem(THEME_KEY, pref);
   applyTheme();
   if(window.showToast){
-    const labels = {light:'Светлая тема', dark:'Тёмная тема', auto:'Авто (по системе)'};
+    const labels = {light:'Светлая тема', dark:'Тёмная тема', auto:'Авто (по системе)', night:'Тема «Ночь»', sky:'Тема «Небо»', lav:'Тема «Лаванда»', peach:'Тема «Персик»', mint:'Тема «Мята»'};
     window.showToast(labels[pref]||'Тема изменена', 'success');
   }
 };
@@ -3976,12 +4105,26 @@ function calcMinutesTotal(d1,t1,d2,t2){if(!d1||!d2)return 0;const s=new Date(d1+
 function calcDaysExact(d1,t1,d2,t2){return calcHours(d1,t1,d2,t2)/24;}
 function calcDaysDisp(d1,t1,d2,t2){return Math.ceil(calcHours(d1,t1,d2,t2)/24);}
 // ===== КАДЕНЦИЯ: режим хранится в каждом рейсе =====
-const KAD_NAMES={hours:'По часам',fullplus:'Календарные дни',halves:'С половинами',half:'Прежний: остаток по 12 ч',full:'Прежний: только полные дни'};
-const KAD_HINTS={hours:'Суточные ÷ 24 × отработанное время',fullplus:'День выезда и день возвращения — полные',halves:'Выезд и возвращение — целый день или половина',half:'Как считалось до обновления',full:'Как считалось до обновления'};
-function kadPrefs(){const p=state.kadPrefs||{};return{mode:p.mode||(state.kadMode==='fullplus'?'fullplus':'halves'),ask:!!p.ask,out:p.out||'12:00',in:p.in||'14:00'};}
-function setKadPref(key,val){state.kadPrefs={...kadPrefs(),[key]:val};save();renderKadModeUI();}
+const KAD_NAMES={hours:'По часам',fullplus:'Календарные дни',period:'С половинами',halves:'Прежний: половины по времени суток',half:'Прежний: остаток по 12 ч',full:'Прежний: только полные дни'};
+const KAD_HINTS={hours:'Полные сутки целиком + суточные ÷ 24 за каждый час остатка',fullplus:'День выезда и день возвращения — полные',period:'Сутки от выезда: за остаток часов — половина или целые',halves:'Как считалось до обновления',half:'Как считалось до обновления',full:'Как считалось до обновления'};
+function kadPrefs(){const p=state.kadPrefs||{};return{mode:(p.mode==='halves'?'period':p.mode)||(state.kadMode==='fullplus'?'fullplus':'period'),ask:!!p.ask,out:p.out||'12:00',in:p.in||'14:00',halfH:p.halfH||6,fullH:p.fullH||18};}
+function kadHourOptions(from,to,sel){let s='';for(let i=from;i<=to;i++)s+=`<option value="${i}"${i===sel?' selected':''}>${i} ч</option>`;return s;}
+// «Целые сутки» всегда позже, чем половина
+function kadThresholds(a,b,changed){a=Number(a);b=Number(b);if(b<=a){if(changed==='halfH')b=a+1;else a=b-1;}return{halfH:a,fullH:b};}
+function setKadPref(key,val){
+  const p={...kadPrefs(),[key]:val};let n=0;
+  if(key==='halfH'||key==='fullH'){
+    Object.assign(p,kadThresholds(p.halfH,p.fullH,key));
+    // новые значения получают и рейсы «В работе», если в них не задавали свои
+    (state.trips||[]).forEach(x=>{const t=x.trip;if(t&&t.kadMode==='period'&&!t.hCustom&&t.status!=='ready'&&t.status!=='closed'){t.halfH=p.halfH;t.fullH=p.fullH;x.lastEdit=Date.now();n++;}});
+  }
+  state.kadPrefs=p;save();renderKadModeUI();
+  if(n){updateKadFormula();updateSelector();showToast('Применено к рейсам в работе: '+n,'success');}
+}
 // Рейсам, созданным раньше, закрепляем тот расчёт, по которому они уже посчитаны
-function stampKad(){(state.trips||[]).forEach(x=>{const t=x.trip||(x.trip={});if(!t.kadMode){t.kadMode=state.kadMode||'half';if(t.kadMode==='half'||t.kadMode==='full')t.kadLegacy=t.kadMode;}});}
+function stampKad(){(state.trips||[]).forEach(x=>{const t=x.trip||(x.trip={});if(!t.kadMode){t.kadMode=state.kadMode||'half';if(t.kadMode==='half'||t.kadMode==='full')t.kadLegacy=t.kadMode;}
+  if(t.kadMode==='halves'&&!t.kadLegacy){if(t.status==='ready'||t.status==='closed')t.kadLegacy='halves';else t.kadMode='period';}
+  if(t.kadMode==='period'&&!t.halfH){if(t.status==='ready'||t.status==='closed'){t.halfH=1/60;t.fullH=12+1/60;}else{const p=kadPrefs();t.halfH=p.halfH;t.fullH=p.fullH;}}});}
 function kadDaysText(n){return String(Math.round(n*100)/100).replace('.',',');}
 function calcDaysFullPlus(d1,t1,d2,t2){if(!d1||!d2)return 0;const diff=Math.round((new Date(d2+'T00:00')-new Date(d1+'T00:00'))/86400000);return diff<0?0:diff+1;}
 function calcKadencia(t,daily,fallback){
@@ -3992,8 +4135,22 @@ function calcKadencia(t,daily,fallback){
   if(manual>0)return done(manual,`${kadDaysText(manual)} дн. × ${fmt(daily)} (по согласованию)`);
   const min=calcMinutesTotal(d1,t1,d2,t2);
   if(!d1||!d2||new Date(d2+'T'+t2)<new Date(d1+'T'+t1))return done(0,'Укажите даты начала и конца');
-  if(mode==='hours'){const h=Math.floor(min/60),m=min%60;return done(min/1440,`${h} ч${m?' '+m+' мин':''} × ${fmt(daily)} ÷ 24`);}
+  if(mode==='hours'){
+    // полные сутки не делятся: делим только неполный день
+    const full=Math.floor(min/1440),rem=min-full*1440,hh=Math.floor(rem/60),mm=rem%60;
+    const fullPay=full*daily,restPay=Math.round(daily*rem/1440*100)/100;
+    const time=(hh?hh+' ч':'')+(mm?(hh?' ':'')+mm+' мин':'');
+    const formula=!rem?`${full} сут × ${fmt(daily)}`:!full?`${time} × ${fmt(daily)} ÷ 24`:`${full} сут × ${fmt(daily)} = ${fmt(fullPay)}, плюс ${time} × ${fmt(daily)} ÷ 24 = ${fmt(restPay)}`;
+    return{mode,days:min/1440,pay:fullPay+restPay,formula};
+  }
   if(mode==='fullplus'){const n=calcDaysFullPlus(d1,t1,d2,t2);return done(n,`${n} дн. × ${fmt(daily)}`);}
+  if(mode==='period'){
+    // как по таймеру: полные сутки от момента выезда + остаток по порогам водителя
+    const a=Math.round((t.halfH||6)*60),b=Math.round((t.fullH||18)*60);
+    const full=Math.floor(min/1440),rem=min-full*1440,days=full+(rem>=b?1:rem>=a?0.5:0);
+    const hh=Math.floor(rem/60),mm=rem%60,tail=rem?` ${hh} ч${mm?' '+mm+' мин':''}`:'';
+    return done(days,`${kadDaysText(days)} дн. × ${fmt(daily)} (${full} сут${rem?' +'+tail:''})`);
+  }
   if(mode==='halves'){
     const n=calcDaysFullPlus(d1,t1,d2,t2);
     if(n===1)return done(1,`1 дн. × ${fmt(daily)} (выезд и возвращение в один день)`);
@@ -4029,7 +4186,7 @@ function openKadSheet(isNew){
 }
 function renderKadSheet(){
   const trip=ct();const t=kadFormFields(trip),daily=parseNum(t.dailyRate),locked=isTripLocked();
-  const modes=['hours','fullplus','halves'];if(t.kadLegacy)modes.push(t.kadLegacy);
+  const modes=['hours','fullplus','period'];if(t.kadLegacy)modes.push(t.kadLegacy);
   const manual=parseNum(t.kadDaysManual)>0;
   let html=`<div class="modal-title">${_kadSheetNew?'Как считать этот рейс?':'Расчёт каденции'}</div>`;
   if(_kadSheetNew)html+=`<div class="kad-note">Пригодится, если рейс оплачивается по каденции.</div>`;
@@ -4040,6 +4197,8 @@ function renderKadSheet(){
     return`<button class="kad-pick${t.kadMode===m&&!manual?' active':''}" data-mode="${m}" ${locked?'disabled':''} onclick="pickKadMode('${m}')"><span><b>${KAD_NAMES[m]}</b><small>${KAD_HINTS[m]}</small></span>${sum}</button>`;
   }).join('');
   if(!locked&&t.kadMode==='halves')html+=`<div class="kad-line"><span>Половина, если выезд с</span><input type="time" value="${t.halfOut||'12:00'}" onchange="setTripKad('halfOut',this.value)"></div><div class="kad-line"><span>Половина, если возвращение до</span><input type="time" value="${t.halfIn||'14:00'}" onchange="setTripKad('halfIn',this.value)"></div>`;
+  if(!locked&&t.kadMode==='period'){const p=kadPrefs(),a=Math.round(t.halfH||p.halfH),b=Math.round(t.fullH||p.fullH);
+    html+=`<div class="kad-line"><span>Полсуток, если остаток от</span><select onchange="setTripHours('halfH',this.value)">${kadHourOptions(1,23,a)}</select></div><div class="kad-line"><span>Целые сутки, если остаток от</span><select onchange="setTripHours('fullH',this.value)">${kadHourOptions(2,24,b)}</select></div>`;}
   if(!locked&&!_kadSheetNew)html+=`<div class="kad-line"><span>Дни вручную (по согласованию)</span><input type="text" inputmode="decimal" placeholder="авто" value="${parseNum(t.kadDaysManual)>0?t.kadDaysManual:''}" onchange="setTripKad('kadDaysManual',this.value)"></div>`;
   html+=`<button class="btn btn-ghost" style="margin-top:8px" onclick="closeModal('kadSheet')">${_kadSheetNew?'Оставить как есть':'Готово'}</button>`;
   document.getElementById('kadSheetContent').innerHTML=html;
@@ -4051,7 +4210,15 @@ function applyTripKad(patch,after){
   if(isTripReady())showReadyEditWarnDialog(go,'Рейс со статусом <b>«К сдаче»</b>. Изменение расчёта изменит итоговую сумму. Применить?',renderKadSheet);
   else go();
 }
-function pickKadMode(m){applyTripKad({kadMode:m,kadDaysManual:''},()=>{if(m==='halves')renderKadSheet();else closeModal('kadSheet');});}
+function pickKadMode(m){
+  const patch={kadMode:m,kadDaysManual:''};
+  if(m==='period'){const t=ct().trip,p=kadPrefs();patch.halfH=t.halfH||p.halfH;patch.fullH=t.fullH||p.fullH;}
+  applyTripKad(patch,()=>{if(m==='halves'||m==='period')renderKadSheet();else closeModal('kadSheet');});
+}
+function setTripHours(key,val){
+  const t=ct().trip,p=kadPrefs(),v={halfH:t.halfH||p.halfH,fullH:t.fullH||p.fullH,[key]:val};
+  applyTripKad({...kadThresholds(v.halfH,v.fullH,key),hCustom:true},renderKadSheet);
+}
 function setTripKad(key,val){applyTripKad({[key]:val},renderKadSheet);}
 
 // Настройки: режим для новых рейсов
@@ -4062,7 +4229,9 @@ function renderKadModeUI(){
   const o=document.getElementById('kadPrefOut'),i=document.getElementById('kadPrefIn');
   if(o)o.value=p.out;if(i)i.value=p.in;
   const h=document.getElementById('kadPrefHint');if(h)h.textContent=KAD_HINTS[p.mode];
-  const b=document.getElementById('kadPrefBounds');if(b)b.style.display=p.mode==='halves'?'':'none';
+  const a=document.getElementById('kadPrefHalfH'),f=document.getElementById('kadPrefFullH');
+  if(a&&f){a.innerHTML=kadHourOptions(1,23,p.halfH);f.innerHTML=kadHourOptions(2,24,p.fullH);
+    document.getElementById('kadPrefExample').textContent=`Сейчас: 1 сутки и меньше ${p.halfH} ч — 1 день; от ${p.halfH} ч — 1,5; от ${p.fullH} ч — 2 дня. Значения действуют на новые рейсы и рейсы «В работе».`;}
 }
 function formatDur(d1,t1,d2,t2){
   // dd:hh:mm — текущая длительность от старта до окончания (или до now если конца нет)
@@ -4265,7 +4434,7 @@ function createNewTrip(){
   }
   const id=genId();
   const p=kadPrefs();stampKad();
-  state.trips.unshift({id,trip:{payType:'stavka',kadMode:p.mode,halfOut:p.out,halfIn:p.in},ops:[],lastEdit:Date.now()});
+  state.trips.unshift({id,trip:{payType:'stavka',kadMode:p.mode,halfOut:p.out,halfIn:p.in,halfH:p.halfH,fullH:p.fullH},ops:[],lastEdit:Date.now()});
   state.currentTripId=id;
   save();loadTripForm();updateSelector();showScreen('trip');
   if(p.ask)openKadSheet(true);else showToast('Новый рейс создан — заполните данные', 'success');
@@ -5089,7 +5258,7 @@ function autoSaveTrip(){
   }
   updateOpsNavLock();
   const st=document.getElementById('autosaveStatus');
-  if(st){st.textContent='✅ Сохранено '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});st.style.color='var(--green)';}
+  if(st)st.textContent='';
 }
 // ===== ИЗМЕНЕНИЕ ПОЛЕЙ РЕЙСА: одно подтверждение на одно изменение =====
 // Пока поле редактируется, в данные ничего не пишется. Изменение фиксируется, когда поле
@@ -6019,6 +6188,37 @@ if ('serviceWorker' in navigator) {
     console.log('[SW] Registered:', reg.scope);
   }).catch(error => console.warn('[TEST PWA] Service worker:',error));
 }
+</script>
+<script id="kb-done">
+// У цифровой клавиатуры iPhone нет кнопки подтверждения: показываем свою «Готово» над ней
+(function(){
+  if(!(window.matchMedia&&matchMedia('(pointer:coarse)').matches))return;
+  const bar=document.createElement('div');bar.id='kbBar';
+  bar.innerHTML='<span></span><button type="button">Готово</button>';
+  document.body.appendChild(bar);
+  const label=bar.firstChild,btn=bar.lastChild,vv=window.visualViewport;
+  let field=null;
+  const isNum=el=>el&&el.matches&&el.matches('input[inputmode="decimal"],input[type="number"]');
+  const place=()=>{bar.style.bottom=(vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0)+'px';};
+  const hide=()=>{field=null;bar.classList.remove('show');};
+  const done=()=>{const f=field;hide();if(f)f.blur();};
+  document.addEventListener('focusin',e=>{
+    if(!isNum(e.target)||e.target.readOnly)return;
+    field=e.target;
+    const box=field.closest('.field,.kad-line'),l=box&&box.querySelector('label,span');
+    label.textContent=l?l.textContent.replace('*','').trim():'';
+    field.setAttribute('enterkeyhint','done');
+    bar.classList.add('show');place();
+    setTimeout(()=>{if(field){place();field.scrollIntoView({block:'center',behavior:'smooth'});}},350);
+  });
+  document.addEventListener('focusout',e=>{if(e.target===field)setTimeout(()=>{if(document.activeElement!==field)hide();},50);});
+  document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===field)done();});
+  btn.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+  btn.addEventListener('touchend',e=>{e.preventDefault();done();});
+  btn.addEventListener('mousedown',e=>e.preventDefault());
+  btn.addEventListener('click',done);
+  if(vv){vv.addEventListener('resize',place);vv.addEventListener('scroll',place);}
+})();
 </script>
 </body>
 </html>
