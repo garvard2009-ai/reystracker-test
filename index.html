@@ -6431,6 +6431,8 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <style id="kb-fix">
+/* запуск с экрана «Домой» на iPhone: страница на всю высоту экрана, без полосы снизу */
+@supports (-webkit-touch-callout:none){@media (display-mode:standalone){html,body,#app{height:100vh}}}
 @media (pointer:coarse){input,select,textarea{font-size:16px!important}}
 body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
 </style>
