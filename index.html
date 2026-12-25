@@ -6083,7 +6083,7 @@ function pdfHeader(g,tripObj,s,kind,opts){
   g.font(10);g.text(`${t.dateStart?fmtDate(t.dateStart):'—'} — ${t.dateEnd?fmtDate(t.dateEnd):'—'} · ${STATUS_MAP[t.status||'active'].label}`,20,ly+16,P.muted);
   g.text(`${kind} отчёт от ${new Date().toLocaleDateString('ru-RU')}`+(opts.total>1?` · рейс ${opts.i} из ${opts.total}`:''),20,ly+30,P.muted);
   let yy=Math.max(y+48,ly+30)+11;
-  g.font(10.5);const math=[];calcLines(tripObj,s).forEach((l,n)=>g.wrap(l,PDF_W-64).forEach(p=>math.push([p,n])));
+  g.font(10.5);const math=[];calcLines(tripObj,s).filter(l=>kind!=='Краткий'||!l.startsWith('Каденция:')).forEach((l,n)=>g.wrap(l,PDF_W-64).forEach(p=>math.push([p,n])));
   g.box(20,yy,PDF_W-40,math.length*14.5+12,11,P.card);
   math.forEach(([l,n],i)=>{g.font(n?10:10.5,n?400:700);g.text(l,PDF_W/2,yy+17+i*14.5,n?P.muted:P.text,'center');});
   yy+=math.length*14.5+21;
@@ -6110,8 +6110,12 @@ function drawShortPages(tripObj,opts){
   const rowsOf=type=>sumByCategory(ops,type).map(([cat,v])=>[`${cat} (${opsWord(v.n)})`,fmt(v.sum)]);
   const paint=g=>{
     const y=pdfHeader(g,tripObj,s,'Краткий',opts);
-    const left=pdfKvCard(g,20,y,250,P.cad,'Данные рейса','',pdfTripInfo(t),t.tripNote||'',10.5,true);
+    // всё про оплату — в своей карточке, в данных рейса остаётся только сам рейс
+    const isKad=t.payType==='kadencia',info=pdfTripInfo(t),payKeys=['Расчёт','Дней к оплате','Суточные','Оплата'];
+    const left=pdfKvCard(g,20,y,250,P.cad,'Данные рейса','',info.filter(r=>!payKeys.includes(r[0])),t.tripNote||'',10.5,true);
     let ry=y;
+    ry+=pdfKvCard(g,280,ry,PDF_W-300,P.cad,isKad?'Каденция':'Ставка',fmt(s.stavka),
+      isKad?info.filter(r=>payKeys.includes(r[0])):[['Ставка за рейс',fmt(s.stavka)]],isKad?s.stavkaFormula+(s.stavkaFormula.includes('плюс')?`, всего ${fmt(s.stavka)}`:` = ${fmt(s.stavka)}`):'',10.5,true)+10;
     pdfGroups(P,s).forEach(([type,title,color,sum])=>{const rows=rowsOf(type);if(rows.length)ry+=pdfKvCard(g,280,ry,PDF_W-300,color,title,fmt(sum),rows,'',10.5,true)+10;});
     return Math.max(y+left,ry)+20;
   };
