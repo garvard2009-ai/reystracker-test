@@ -1771,6 +1771,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
       <svg class="google-icon" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
       Войти через Google
     </button>
+    <div style="text-align:center;margin-top:12px;color:#526174;font-size:12px">РейсТрекер · v30</div>
     <div id="authError" style="margin-top:12px;font-size:12px;color:var(--red);text-align:center;display:none"></div>
   </div>
 </div>
@@ -2041,7 +2042,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
 
     <!-- SETTINGS SCREEN -->
     <div class="screen" id="screen-settings">
-      <div class="screen-heading"><div class="screen-heading-row"><div class="section-title">Настройки</div></div></div>
+      <div class="screen-heading"><div class="screen-heading-row"><div class="section-title">Настройки</div><small style="color:var(--muted)">v30</small></div></div>
 
       <!-- ===== ОФОРМЛЕНИЕ ===== -->
       <div class="card" id="skinCard">
@@ -3106,7 +3107,8 @@ window.closeAdmSheet = () => document.getElementById('admSheet').classList.remov
 window.openAdmin = async () => {
   if (!currentUser || currentUser.uid !== ADMIN_UID) return;
   document.getElementById('adminWrap').classList.add('show');
-  loadAdminUsers();
+  if(document.getElementById('atab-stats').classList.contains('active'))loadAdminStats();
+  else loadAdminUsers();
 };
 
 window.closeAdmin = () => {
@@ -3121,10 +3123,19 @@ window.switchAdminTab = (tab) => {
   document.getElementById('atab-users').classList.toggle('active', tab === 'users');
   document.getElementById('atab-invite').classList.toggle('active', tab === 'invite');
   document.getElementById('atab-stats').classList.toggle('active', tab === 'stats');
+  if (tab === 'users') loadAdminUsers();
   if (tab === 'stats') loadAdminStats();
   if (tab === 'invite') loadInviteList();
 };
 
+function driverSeen(u){
+  const sec=u.lastSeen?.seconds;
+  const date=Number.isFinite(sec)?new Date(sec*1000):null;
+  const when=date && Number.isFinite(date.getTime())
+    ?date.toLocaleDateString('ru-RU')+' <time>'+date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+'</time>'
+    :'—';
+  return '<span class="adm-seen">Последний вход '+when+'</span>';
+}
 async function loadAdminUsers() {
   const list = document.getElementById('adminUsersList');
   list.innerHTML = '<div class="empty"><div class="spinner"></div></div>';
@@ -3142,8 +3153,6 @@ async function loadAdminUsers() {
       const isAdmin = u.uid === ADMIN_UID;
       const statusMap = { approved: ['approved','Одобрен'], pending: ['pending','Ожидает'], blocked: ['blocked','Заблокирован'] };
       const [sc, sl] = isAdmin ? ['admin','Админ'] : (statusMap[u.status] || statusMap.pending);
-      const seenAt = Number.isFinite(u.lastSeen?.seconds) ? new Date(u.lastSeen.seconds*1000) : null;
-      const lastSeen = seenAt ? seenAt.toLocaleDateString('ru-RU')+' <time>'+seenAt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+'</time>' : '—';
       const joined = u.createdAt?.seconds ? new Date(u.createdAt.seconds*1000).toLocaleDateString('ru-RU') : '—';
       const side = (!isAdmin && sc === 'pending')
         ? `<button class="adm-approve" onclick="event.stopPropagation();adminApprove('${u.uid}')">Одобрить</button>` : '';
@@ -3153,7 +3162,7 @@ async function loadAdminUsers() {
         <div class="adm-main">
           <div class="adm-top"><span class="adm-name">${admEsc(u.name || 'Без имени')}</span><span class="adm-pill ${sc}">${sl}</span></div>
           <div class="adm-bottom">
-            <div class="adm-text"><div class="adm-email">${admEsc(u.email)}</div><div class="adm-meta">Регистрация ${joined}<span class="adm-seen">Вход ${lastSeen}</span></div>${side}</div>
+            <div class="adm-text"><div class="adm-email">${admEsc(u.email)}</div><div class="adm-meta">Регистрация ${joined}${driverSeen(u)}</div>${side}</div>
             ${more}<span class="adm-chev">›</span>
           </div>
         </div>
@@ -3201,7 +3210,7 @@ async function loadAdminStats() {
       details.map(({u, trips, totalEUR}) => `
         <div class="adm-row adm-row-stat" onclick="adminViewDetails('${u.uid}')">
           ${admAvatar(u)}
-          <div class="adm-text"><div class="adm-name">${admEsc(u.name || 'Без имени')}</div><div class="adm-email">${admEsc(u.email)}</div><div class="adm-meta">Рейсов: ${trips}</div></div>
+          <div class="adm-text"><div class="adm-name">${admEsc(u.name || 'Без имени')}</div><div class="adm-email">${admEsc(u.email)}</div><div class="adm-meta">Рейсов: ${trips}${driverSeen(u)}</div></div>
           <div class="adm-sum" style="color:${totalEUR>0?'var(--green)':totalEUR<0?'var(--red)':'var(--text)'}">${totalEUR<0?'−':''}${fmt(Math.abs(totalEUR))}<small>EUR</small></div>
           <span class="adm-chev">›</span>
         </div>`).join('') + '</div>';
@@ -3424,7 +3433,7 @@ window.adminViewDetails = async (uid) => {
         ${u.photo ? `<img class="driver-avatar" src="${admEsc(u.photo)}" referrerpolicy="no-referrer" style="width:36px;height:36px">` : `<div class="driver-avatar-ph" style="width:36px;height:36px;font-size:14px">${admEsc((u.name||'?')[0].toUpperCase())}</div>`}
         <div>
           <div style="font-weight:800;font-size:14px">${admEsc(u.name || 'Без имени')}</div>
-          <div style="font-size:12px;color:var(--muted)">${admEsc(u.email)}</div>
+          <div style="font-size:12px;color:var(--muted)">${admEsc(u.email)}</div><div class="adm-meta">${driverSeen(u)}</div>
         </div>
       </div>
       ${trips.length?'<button type="button" class="btn btn-green" onclick="adminGenerateAllPDF()" style="width:100%;margin-bottom:12px"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg> Отчёт по рейсам</button>':''}
@@ -4474,6 +4483,7 @@ function showScreen(name){
 
   const previousScreen=document.body.dataset.screen;
   document.body.dataset.screen=name;
+  updateActiveCount();
   if(previousScreen!==name){const scrollBox=document.querySelector('#app > .content');if(scrollBox)scrollBox.scrollTop=0;}
   if(name==='ops'){updateSelector();renderOps(currentFilter);}
   if(name==='summary')renderSummary();
@@ -4607,6 +4617,16 @@ function deleteTripById(id){
 }
 
 // ОБНОВЛЯЕТ ШАПКУ: кнопку «Рейсы» (счётчик) и название текущего рейса под ней
+function updateActiveCount(){
+  const total=(state.trips||[]).filter(t=>['active','ready'].includes(t.trip?.status||'active')).length;
+  const badge=document.getElementById('tripsBtnCount');
+  if(badge){
+    badge.textContent=String(total);
+    badge.style.display='';
+    badge.title='В работе и к сдаче — '+total;
+  }
+  return total;
+}
 function updateSelector(){
   const trip=ct();
   // Имя + статус
@@ -4634,14 +4654,7 @@ function updateSelector(){
     if(trip)info.querySelector('b').textContent=trip.trip.tripName||'Без названия';
   }
 
-  // Все незакрытые рейсы независимо от фильтров списка.
-  const cntEl=document.getElementById('tripsBtnCount');
-  if(cntEl){
-    const total=(state.trips||[]).filter(t=>['active','ready'].includes(t.trip.status||'active')).length;
-    cntEl.textContent=String(total);
-    cntEl.style.display='';
-    cntEl.title='В работе и к сдаче — '+total;
-  }
+  updateActiveCount();
 
   // Видимость баннера и формы рейса (на screen-trip)
   const has=!!trip;
@@ -4748,7 +4761,7 @@ function renderTripsScreen(){
   // Общая сумма по активным рейсам (В работе + К сдаче)
   const grandBlock=document.getElementById('grandTotalBlock');
   if(grandBlock){
-    const activeCount=groups.active.trips.length+groups.ready.trips.length;
+    const activeCount=updateActiveCount();
     if(activeCount>0){
       const grandSum=groups.active.sum+groups.ready.sum;
       const grandVal=document.getElementById('grandTotalVal');
@@ -5024,7 +5037,7 @@ function refreshLiveClock(){
   if(_liveMode && _liveTimer===null && !document.hidden)
     _liveTimer=setTimeout(refreshLiveClock,60000-Date.now()%60000+25);
 }
-document.addEventListener('visibilitychange',refreshLiveClock);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateActiveCount();refreshLiveClock();});
 window.addEventListener('pageshow',refreshLiveClock);
 function liveAvailable(trip){
   const t=trip?.trip;
@@ -6601,8 +6614,10 @@ document.addEventListener('visibilitychange', () => {
 <script>
 // Service Worker: регистрируем если файл есть, иначе чистим старые
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js', {scope:'./'}).then(reg => {
-    console.log('[SW] Registered:', reg.scope);
+  navigator.serviceWorker.register('./sw.js', {scope:'./',updateViaCache:'none'}).then(reg => {
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden && navigator.onLine)reg.update().catch(()=>{});
+    });
   }).catch(error => console.warn('[PWA] Service worker:',error));
 }
 </script>
