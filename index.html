@@ -1762,6 +1762,10 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
 #app .screen-heading #opsCount{white-space:nowrap;font-size:11.5px}
 #screen-ops .screen-heading .ops-card{margin:8px 0 0!important;padding:0 12px 7px!important}
 #screen-ops .screen-heading .filter-tabs{margin-top:7px!important}
+/* Keep the actual checkbox inside the sticky switch, not at its original document position. */
+#opsEditorBar .ops-editor-toggle{position:relative}
+#opsEditorBar .ops-editor-toggle input{position:absolute;inset:0;width:100%;height:100%;margin:0;pointer-events:auto;z-index:1;cursor:pointer}
+#opsEditorBar .ops-editor-toggle input:focus-visible+.ops-editor-slider{outline:2px solid var(--accent);outline-offset:2px}
 #screen-summary .screen-heading .btn-green{flex-shrink:0;font-size:13px!important;line-height:1.2!important;padding:6px 10px!important;min-height:28px}
 @media (max-width:340px){#app .screen-heading .section-title{font-size:20px!important}#screen-summary .screen-heading .btn-green{padding:5px 7px!important;gap:3px}}
 </style>
