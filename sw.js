@@ -1,6 +1,6 @@
 'use strict';
 const CACHE_PREFIX='reys-tracker-test-shell-';
-const CACHE=CACHE_PREFIX+'2026-12-26-v14';
+const CACHE=CACHE_PREFIX+'2026-12-26-v15';
 const assets=["./","./index.html","./firebase-config.js","./manifest.json","./manifest.json?v=9","./favicon.ico","./favicon.ico?v=9","./icon-128x128.png","./icon-128x128.png?v=9","./icon-144x144.png","./icon-144x144.png?v=9","./icon-152x152.png","./icon-152x152.png?v=9","./icon-167x167.png","./icon-167x167.png?v=9","./icon-16x16.png","./icon-16x16.png?v=9","./icon-180x180.png","./icon-180x180.png?v=9","./icon-192x192.png","./icon-192x192.png?v=9","./icon-256x256.png","./icon-256x256.png?v=9","./icon-32x32.png","./icon-32x32.png?v=9","./icon-384x384.png","./icon-384x384.png?v=9","./icon-48x48.png","./icon-48x48.png?v=9","./icon-512x512.png","./icon-512x512.png?v=9","./icon-72x72.png","./icon-72x72.png?v=9","./icon-96x96.png","./icon-96x96.png?v=9","./icon-maskable-192x192.png","./icon-maskable-192x192.png?v=9","./icon-maskable-512x512.png","./icon-maskable-512x512.png?v=9"];
 const assetUrls=new Set(assets.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())));
