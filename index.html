@@ -3355,9 +3355,12 @@ window.removeInvite = async (docId, email) => {
 };
 
 window.adminViewDetails = async (uid) => {
+  if(!currentUser || currentUser.uid!==ADMIN_UID)return;
   try {
     const dataSnap = await getDoc(doc(db, 'users', uid, 'appdata', 'main'));
     const userSnap = await getDoc(doc(db, 'users', uid));
+    if(!currentUser || currentUser.uid!==ADMIN_UID)return;
+    if(!userSnap.exists()){showToast('Пользователь не найден','error');return;}
     const u = userSnap.data();
     if (!dataSnap.exists()) { showToast('Нет данных', 'error'); return; }
     const data = dataSnap.data();
@@ -3366,7 +3369,7 @@ window.adminViewDetails = async (uid) => {
     // Сохраняем контекст водителя для дальнейшего просмотра
     window._adminViewedDriver = {
       uid: uid,
-      name: u.name || u.email,
+      name: u.name || u.email || 'Без имени',
       email: u.email,
       photo: u.photo || '',
       trips: trips,
@@ -3384,6 +3387,7 @@ window.adminViewDetails = async (uid) => {
           <div style="font-size:12px;color:var(--muted)">${admEsc(u.email)}</div>
         </div>
       </div>
+      ${trips.length?'<button type="button" class="btn btn-green" onclick="adminGenerateAllPDF()" style="width:100%;margin-bottom:12px"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg> Отчёт по рейсам</button>':''}
       ${trips.length === 0
         ? '<div class="empty"><div class="empty-icon">📭</div><div class="empty-text">У водителя нет рейсов</div></div>'
         : trips.map(t => {
@@ -3434,6 +3438,7 @@ function calcSummaryForTripWithCtx(tripObj, ctx){
 window.calcSummaryForTripWithCtx = calcSummaryForTripWithCtx;
 
 window.openAdminTripView = function(tripId){
+  if(!currentUser || currentUser.uid!==ADMIN_UID)return;
   const ctx = window._adminViewedDriver;
   if(!ctx){showToast('Контекст водителя потерян','error');return;}
   const trip = ctx.trips.find(t=>t.id===tripId);
@@ -3541,7 +3546,7 @@ window.openAdminTripView = function(tripId){
     </div>
 
     <div style="display:flex;gap:8px;margin-top:14px">
-      <button class="btn btn-green" data-trip-id="${admEsc(tripId)}" onclick="adminGeneratePDF(this.dataset.tripId)" style="flex:1"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg> PDF</button>
+      <button class="btn btn-green" data-trip-id="${admEsc(tripId)}" onclick="adminGeneratePDF(this.dataset.tripId)" style="flex:1"><svg class="i" aria-hidden="true"><use href="#i-doc"/></svg> Краткий / полный PDF</button>
       <button class="btn btn-ghost" onclick="closeModal('adminTripView')" style="flex:1">Закрыть</button>
     </div>
   `;
@@ -3550,121 +3555,20 @@ window.openAdminTripView = function(tripId){
   document.getElementById('adminTripView').classList.add('open');
 };
 
-// ===== АДМИН: PDF чужого рейса =====
+// ===== АДМИН: ТОТ ЖЕ PDF-ГЕНЕРАТОР, ЧТО И У ВОДИТЕЛЯ =====
 window.adminGeneratePDF = function(tripId){
-  const ctx = window._adminViewedDriver;
-  if(!ctx){showToast('Контекст потерян','error');return;}
-  const trip = ctx.trips.find(t=>t.id===tripId);
+  if(!currentUser || currentUser.uid!==ADMIN_UID)return;
+  const ctx=window._adminViewedDriver;
+  if(!ctx){showToast('Контекст водителя потерян','error');return;}
+  const trip=ctx.trips.find(t=>String(t.id)===String(tripId));
   if(!trip){showToast('Рейс не найден','error');return;}
-
-  const t = trip.trip||{};
-  const s = calcSummaryForTripWithCtx(trip, ctx);
-  const today = new Date().toLocaleDateString('ru-RU');
-  const cur = ctx.currencies || {cur2:{name:'PLN',symbol:'zł'},cur3:{name:'BYN',symbol:'р'}};
-  const status = STATUS_MAP[['active','ready','closed'].includes(t.status)?t.status:'active'] || STATUS_MAP.active;
-  const payTypeName = t.payType==='kadencia' ? 'Каденция' : 'Ставка за рейс';
-  const dur = (t.dateStart && t.dateEnd) ? formatDur(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd) : '—';
-
-  let payBlock = '';
-  if(t.payType === 'kadencia'){
-    payBlock =
-      `<tr><td>Тип оплаты</td><td><b>${payTypeName}</b></td></tr>` +
-      `<tr><td>Суточные</td><td>${fmt(parseNum(t.dailyRate))} EUR/день</td></tr>` +
-      `<tr><td>Режим расчёта</td><td>${KAD_NAMES[s.kadMode]}</td></tr>` +
-      `<tr><td>Сумма по каденции</td><td><b style="color:#c47d00">${s.stavkaLabel}</b> <span style="color:#888;font-size:11px">(${s.stavkaFormula})</span></td></tr>`;
-  } else {
-    payBlock =
-      `<tr><td>Тип оплаты</td><td><b>${payTypeName}</b></td></tr>` +
-      `<tr><td>Ставка за рейс</td><td><b style="color:#c47d00">${fmt(parseNum(t.stavkaEUR))} EUR</b></td></tr>`;
-  }
-
-  // Сохраняем порядок ввода (как у пользователя), не сортируем по дате
-  const adminOps = (trip.ops||[]);
-  const opsRows = adminOps.map((op,i) => {
-    const sign = op.type==='расходы' ? '−' : '+';
-    const color = op.type==='расходы' ? '#e74c3c' : op.type==='аванс' ? '#27ae60' : '#c47d00';
-    const draftStyle = op.draft ? ' style="background:#fff7e0"' : '';
-    const draftTag = op.draft ? '<span style="background:#e67e22;color:#fff;font-size:9px;padding:1px 5px;border-radius:6px;font-weight:800;margin-right:5px">⚠️ ЧЕРНОВИК</span>' : '';
-    return `<tr${draftStyle}>
-      <td style="text-align:center;color:#999;font-weight:700;width:30px">${i+1}</td>
-      <td>${admEsc(fmtDate(op.date))}</td>
-      <td>${draftTag}${admEsc(op.cat||'—')}</td>
-      <td style="color:${color};font-weight:700">${sign}${fmt(op.sum)} ${admEsc(op.cur)}${op.cur!=='EUR'?` <span style="color:#888;font-size:10px">(≈${fmt(op.eur)} EUR)</span>`:''}</td>
-    </tr>${op.note?`<tr${draftStyle}><td colspan="4" style="color:#888;font-size:11px;font-style:italic;padding-top:0">${admEsc(op.note)}</td></tr>`:''}`;
-  }).join('');
-  const adminDraftCount = adminOps.filter(o=>o.draft).length;
-
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
-  <style>
-    body{font-family:Arial,sans-serif;font-size:13px;color:#222;padding:20px;max-width:700px;margin:0 auto}
-    h1{font-size:20px;margin-bottom:4px}
-    .sub{color:#888;font-size:12px;margin-bottom:16px}
-    table{width:100%;border-collapse:collapse;margin-bottom:16px}
-    td{padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}
-    tr:last-child td{border-bottom:none}
-    td:first-child{color:#666;width:45%}
-    .section-title{font-weight:800;font-size:11px;text-transform:uppercase;color:#c47d00;letter-spacing:0.6px;padding:6px 8px 4px;background:#fff8e8;border-bottom:2px solid #f5a623}
-    .total-box{background:#fff8e8;border:2px solid #f5a623;border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
-    .total-label{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:1px}
-    .total-value{font-size:28px;font-weight:900;color:${s.total>=0?'#27ae60':'#e74c3c'}}
-    .badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:700;background:${status.cls==='status-active'?'#fff3cd':status.cls==='status-done'?'#d4edda':'#f8d7da'};color:${status.cls==='status-active'?'#856404':status.cls==='status-done'?'#155724':'#721c24'}}
-    .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
-    .stat-box{border:1px solid #eee;border-radius:6px;padding:8px;text-align:center}
-    .stat-lbl{font-size:9px;color:#888;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;font-weight:800}
-    .stat-val{font-size:20px;font-weight:900}
-    @media print{body{padding:0}}
-  </style>
-  </head><body>
-  <h1>🚛 ${admEsc(t.tripName||'Рейс')}</h1>
-  <div class="sub">PDF сформирован: ${today} · Водитель: ${admEsc(ctx.name)}</div>
-
-  <div class="total-box">
-    <div><div class="total-label">Итого на руки</div><div class="total-value">${s.total<0?'−':''}${fmt(Math.abs(s.total))} EUR</div></div>
-    <div><span class="badge">${status.label}</span></div>
-  </div>
-
-  <div class="stat-grid">
-    <div class="stat-box"><div class="stat-lbl">${t.payType==='kadencia'?'Каденция':'Ставка'}</div><div class="stat-val" style="color:#c47d00">${fmt(s.stavka)}</div></div>
-    <div class="stat-box"><div class="stat-lbl">Расходы</div><div class="stat-val" style="color:#e74c3c">${fmt(s.expenses)}</div></div>
-    <div class="stat-box"><div class="stat-lbl">Аванс</div><div class="stat-val" style="color:#27ae60">${fmt(s.advance)}</div></div>
-    <div class="stat-box"><div class="stat-lbl">Премии</div><div class="stat-val" style="color:#c47d00">${fmt(s.bonus)}</div></div>
-    <div class="stat-box"><div class="stat-lbl">Дней</div><div class="stat-val" style="color:#3498db">${s.dDisp}</div></div>
-  </div>
-
-  <table>
-    <tr><td colspan="2" class="section-title">📋 Исходные данные</td></tr>
-    <tr><td>Название</td><td><b>${admEsc(t.tripName||'—')}</b></td></tr>
-    <tr><td>Начало</td><td>${admEsc(t.dateStart?fmtDate(t.dateStart)+(t.timeStart?' в '+t.timeStart:''):'—')}</td></tr>
-    <tr><td>Окончание</td><td>${admEsc(t.dateEnd?fmtDate(t.dateEnd)+(t.timeEnd?' в '+t.timeEnd:''):'—')}</td></tr>
-    <tr><td>Длительность</td><td>${dur}</td></tr>
-  </table>
-
-  <table>
-    <tr><td colspan="2" class="section-title">💼 Условия оплаты</td></tr>
-    ${payBlock}
-  </table>
-
-  <table>
-    <tr><td colspan="2" class="section-title">💱 Курсы валют</td></tr>
-    <tr><td>1 EUR в ${admEsc(cur.cur2.name)}</td><td>${parseNum(t.rateEURPLN)?fmt(parseNum(t.rateEURPLN))+' '+admEsc(cur.cur2.name):'—'}</td></tr>
-    <tr><td>1 EUR в ${admEsc(cur.cur3.name)}</td><td>${parseNum(t.rateEURBYN)?fmt(parseNum(t.rateEURBYN))+' '+admEsc(cur.cur3.name):'—'}</td></tr>
-    ${s.debt?`<tr><td>Долг с прошлых рейсов (учтён при закрытии)</td><td>${fmt(s.debt)} EUR</td></tr>`:''}
-  </table>
-
-  ${t.tripNote?`<table><tr><td class="section-title">📝 Примечание</td></tr><tr><td style="white-space:pre-wrap">${admEsc(t.tripNote)}</td></tr></table>`:''}
-
-  ${adminDraftCount>0 ? `<div style="background:#fff7e0;border:2px solid #e67e22;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#7a4f00;font-size:12px"><b>⚠️ Внимание:</b> в этом рейсе <b>${adminDraftCount}</b> операц.&nbsp;со статусом «черновик» — требуется проверка.</div>` : ''}
-
-  <table>
-    <tr><td colspan="4" class="section-title">📊 Операции (${adminOps.length})</td></tr>
-    <tr style="background:#f5f5f5"><td style="width:30px"><b>№</b></td><td><b>Дата</b></td><td><b>Категория</b></td><td><b>Сумма</b></td></tr>
-    ${opsRows || '<tr><td colspan="4" style="color:#888;font-style:italic">Операций нет</td></tr>'}
-  </table>
-  </body></html>`;
-
-  const w = window.open('','_blank');
-  if(w){w.document.write(html);w.document.close();setTimeout(()=>w.print(),400);}
-  else{showToast('Разрешите всплывающие окна','error');}
+  openPrintWindow(trip,ctx);
+};
+window.adminGenerateAllPDF = function(){
+  if(!currentUser || currentUser.uid!==ADMIN_UID)return;
+  const ctx=window._adminViewedDriver;
+  if(!ctx||!ctx.trips.length){showToast('У водителя нет рейсов','error');return;}
+  openPrintWindow(null,ctx);
 };
 
 window.showUserMenu = () => {
@@ -6062,8 +5966,17 @@ function pdfDocument(title,pages){
 
 
 // ===== расчёт «на бумаге»: чтобы каждое действие можно было перепроверить =====
-function calcLines(tripObj,s){
-  const t=tripObj.trip||{},ops=tripObj.ops||[],c=getCurs(),isKad=t.payType==='kadencia';
+// Явный контекст отчёта: чужие настройки не записываются в state администратора.
+function pdfReportCurrencies(ctx){
+  if(!ctx)return getCurs();
+  const c=ctx.currencies||{};
+  return{cur2:{name:c.cur2?.name||'PLN',symbol:c.cur2?.symbol||'zł'},cur3:{name:c.cur3?.name||'BYN',symbol:c.cur3?.symbol||'р'}};
+}
+function pdfReportSummary(tripObj,ctx){
+  return ctx?window.calcSummaryForTripWithCtx(tripObj,ctx):calcSummaryFor(tripObj);
+}
+function calcLines(tripObj,s,ctx){
+  const t=tripObj.trip||{},ops=tripObj.ops||[],c=pdfReportCurrencies(ctx),isKad=t.payType==='kadencia';
   const parts=[`${fmt(s.stavka)} ${isKad?'каденция':'ставка'}`,`+ ${fmt(s.expenses)} расходы`,`+ ${fmt(s.bonus)} премии`,`− ${fmt(s.advance)} аванс`];
   if(s.debt)parts.push(`${s.debt<0?'−':'+'} ${fmt(Math.abs(s.debt))} долг`);
   const out=[parts.join(' ')+` = ${s.total<-0.004?'−':''}${fmt(Math.abs(s.total))} EUR`];
@@ -6129,18 +6042,20 @@ function pdfHeader(g,tripObj,s,kind,opts){
   const t=tripObj.trip||{},P=g.P,bw=PDF_W-40,ink='#1a1e2b',mut='#6b7280';
   const total=(s.total<-0.004?'−':'')+fmt(Math.abs(s.total))+' EUR';
   g.font(20,700);const name=g.wrap(t.tripName||'Без названия',360).slice(0,3);
-  const H=150+(name.length-1)*22;
+  g.font(10.5);const driver=opts.ctx?g.wrap('Водитель: '+(opts.ctx.name||'Без имени'),360).slice(0,2):[];
+  const extra=driver.length*14,H=150+(name.length-1)*22+extra;
   g.box(20,18,bw,H,14,'#f9fafc');
   const pic=document.getElementById('repBanner');
   if(pic&&pic.complete&&pic.naturalWidth){const ph=Math.round(bw*pic.naturalHeight/pic.naturalWidth);g.image(pic,20,18+Math.round((H-ph)/2),bw,ph,14);}
   g.font(20,700);name.forEach((l,i)=>g.text(l,36,46+i*22,ink));const ny=46+(name.length-1)*22;
-  g.font(10.5);g.text(`${t.dateStart?fmtDate(t.dateStart):'—'} — ${t.dateEnd?fmtDate(t.dateEnd):'—'} · ${STATUS_MAP[t.status||'active'].label}`,36,ny+19,mut);
+  g.font(10.5);g.text(`${t.dateStart?fmtDate(t.dateStart):'—'} — ${t.dateEnd?fmtDate(t.dateEnd):'—'} · ${(STATUS_MAP[t.status]||STATUS_MAP.active).label}`,36,ny+19,mut);
   g.text(`${kind} отчёт от ${new Date().toLocaleDateString('ru-RU')}`+(opts.total>1?` · рейс ${opts.i} из ${opts.total}`:''),36,ny+35,mut);
-  g.box(36,ny+48,300,1,0,mut,.25);
-  g.font(10,600);g.text('Итого на руки',36,ny+66,mut);
-  g.font(32,700);g.text(total,35,ny+98,s.total<-0.004?'#d93025':'#1d9a4b');
+  driver.forEach((line,i)=>g.text(line,36,ny+49+i*14,mut));
+  g.box(36,ny+48+extra,300,1,0,mut,.25);
+  g.font(10,600);g.text('Итого на руки',36,ny+66+extra,mut);
+  g.font(32,700);g.text(total,35,ny+98+extra,s.total<-0.004?'#d93025':'#1d9a4b');
   let yy=18+H+11;
-  g.font(10.5);const math=[],rate=new Set();calcLines(tripObj,s).filter(l=>kind!=='Краткий'||!l.startsWith('Каденция:')).forEach((l,n)=>g.wrap(l,PDF_W-64).forEach(p=>{if(l.startsWith('(курс'))rate.add(math.length);math.push([p,n]);}));
+  g.font(10.5);const math=[],rate=new Set();calcLines(tripObj,s,opts.ctx).filter(l=>kind!=='Краткий'||!l.startsWith('Каденция:')).forEach((l,n)=>g.wrap(l,PDF_W-64).forEach(p=>{if(l.startsWith('(курс'))rate.add(math.length);math.push([p,n]);}));
   g.box(20,yy,PDF_W-40,math.length*14.5+12,11,P.card);
   math.forEach(([l,n],i)=>{g.font(n?10:10.5,n?400:700);g.text(l,rate.has(i)?PDF_W-32:PDF_W/2,yy+17+i*14.5,n?P.muted:P.text,rate.has(i)?'right':'center');});
   yy+=math.length*14.5+21;
@@ -6148,13 +6063,13 @@ function pdfHeader(g,tripObj,s,kind,opts){
   if(drafts){g.box(20,yy,PDF_W-40,23,9,P.bon,.15);g.font(10,600);g.text('Черновиков в рейсе: '+drafts,32,yy+15,P.bon);yy+=31;}
   return yy;
 }
-function pdfTripInfo(t){
-  const isKad=t.payType==='kadencia',daily=parseNum(t.dailyRate),kad=isKad?calcKadencia(t,daily):null,c=getCurs();
+function pdfTripInfo(t,ctx){
+  const isKad=t.payType==='kadencia',daily=parseNum(t.dailyRate),kad=isKad?calcKadencia(t,daily,ctx?.kadMode||undefined):null,c=pdfReportCurrencies(ctx);
   const dt=(d,tm)=>d?fmtDate(d)+(tm?' '+tm:''):'—';
   const rows=[['Начало',dt(t.dateStart,t.timeStart)],['Окончание',dt(t.dateEnd,t.timeEnd)]];
   if(t.dateStart&&t.dateEnd){const m=calcMinutesTotal(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd);
     rows.push(['Длительность',[Math.floor(m/1440)+' сут',Math.floor(m%1440/60)+' ч',m%60?m%60+' мин':''].filter(Boolean).join(' ')]);}
-  if(isKad)rows.push(['Расчёт',KAD_NAMES[kad.mode].startsWith('Прежний')?'Прежний':KAD_NAMES[kad.mode]],['Дней к оплате',kadDaysText(kad.days)],['Суточные',fmt(daily)+' EUR']);
+  if(isKad)rows.push(['Расчёт',(KAD_NAMES[kad.mode]||'').startsWith('Прежний')?'Прежний':(KAD_NAMES[kad.mode]||kad.mode)],['Дней к оплате',kadDaysText(kad.days)],['Суточные',fmt(daily)+' EUR']);
   else rows.push(['Оплата','Ставка за рейс']);
   rows.push([`1 EUR в ${c.cur2.name}`,parseNum(t.rateEURPLN)?fmt(parseNum(t.rateEURPLN)):'—'],[`1 EUR в ${c.cur3.name}`,parseNum(t.rateEURBYN)?fmt(parseNum(t.rateEURBYN)):'—']);
   return rows;
@@ -6163,12 +6078,12 @@ const pdfGroups=(P,s)=>[['расходы','Расходы',P.exp,s.expenses],['�
 
 // краткий: одна страница, суммы по категориям
 function drawShortPages(tripObj,opts){
-  const P=pdfTheme(),t=tripObj.trip||{},ops=tripObj.ops||[],s=calcSummaryFor(tripObj);
+  const P=pdfTheme(),t=tripObj.trip||{},ops=tripObj.ops||[],s=pdfReportSummary(tripObj,opts.ctx);
   const rowsOf=type=>sumByCategory(ops,type).map(([cat,v])=>[`${cat} (${opsWord(v.n)})`,fmt(v.sum)]);
   const paint=g=>{
     const y=pdfHeader(g,tripObj,s,'Краткий',opts);
     // всё про оплату — в своей карточке, в данных рейса остаётся только сам рейс
-    const isKad=t.payType==='kadencia',info=pdfTripInfo(t),payKeys=['Расчёт','Дней к оплате','Суточные','Оплата'];
+    const isKad=t.payType==='kadencia',info=pdfTripInfo(t,opts.ctx),payKeys=['Расчёт','Дней к оплате','Суточные','Оплата'];
     const left=pdfKvCard(g,20,y,250,P.cad,'Данные рейса','',info.filter(r=>!payKeys.includes(r[0])),t.tripNote||'',10.5,true);
     let ry=y;
     ry+=pdfKvCard(g,280,ry,PDF_W-300,P.cad,isKad?'Каденция':'Ставка',fmt(s.stavka),
@@ -6182,11 +6097,11 @@ function drawShortPages(tripObj,opts){
 }
 // полный: все операции, при необходимости на нескольких листах
 function drawFullPages(tripObj,opts,emit){
-  const P=pdfTheme(),t=tripObj.trip||{},ops=tripObj.ops||[],s=calcSummaryFor(tripObj);
+  const P=pdfTheme(),t=tripObj.trip||{},ops=tripObj.ops||[],s=pdfReportSummary(tripObj,opts.ctx);
   const X=218,W=PDF_W-238,BOTTOM=PDF_H-30;
   let g=pdfCanvas(P,PDF_H),y=pdfHeader(g,tripObj,s,'Полный',opts),page=1;
   const top=y;
-  y+=pdfKvCard(g,20,y,190,P.cad,'Данные рейса','',pdfTripInfo(t),t.tripNote||'',9.5,true)+10;
+  y+=pdfKvCard(g,20,y,190,P.cad,'Данные рейса','',pdfTripInfo(t,opts.ctx),t.tripNote||'',9.5,true)+10;
   const calc=[[t.payType==='kadencia'?'Каденция':'Ставка',fmt(s.stavka)],['+ Расходы',fmt(s.expenses)],['+ Премии',fmt(s.bonus)],['− Аванс',fmt(s.advance)]];
   if(s.debt)calc.push(['Долг',fmt(s.debt)]);
   calc.push(['Итого на руки',(s.total<0?'−':'')+fmt(Math.abs(s.total)),true]);
@@ -6244,7 +6159,7 @@ function jpegPagesToPdf(list){
   const out=new Uint8Array(size);let p=0;chunks.forEach(b=>{out.set(b,p);p+=b.length;});
   return out;
 }
-function reportPdfBytes(trips,full){
+function reportPdfBytes(trips,full,ctx){
   const pages=[];
   // картинку сразу сжимаем и освобождаем холст: на iPhone память под холсты ограничена
   const emit=cv=>{
@@ -6252,7 +6167,7 @@ function reportPdfBytes(trips,full){
     for(let k=0;k<bin.length;k++)data[k]=bin.charCodeAt(k);
     pages.push({data,w:cv.width,h:cv.height});cv.width=cv.height=0;
   };
-  trips.forEach((t,i)=>{const o={i:i+1,total:trips.length};if(full)drawFullPages(t,o,emit);else drawShortPages(t,o).forEach(emit);});
+  trips.forEach((t,i)=>{const o={i:i+1,total:trips.length,ctx:ctx||null};if(full)drawFullPages(t,o,emit);else drawShortPages(t,o).forEach(emit);});
   return jpegPagesToPdf(pages);
 }
 function pdfFileName(label){return('Отчет '+label).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,80)+'.pdf';}
@@ -6274,9 +6189,10 @@ function shareReady(){const f=_readyFile;_readyFile=null;closeModal('pdfReadyMod
 
 // ===== окно «Печать и отправка» =====
 const PRINT_STATUS={active:'В работе',ready:'К сдаче',closed:'Закрытые',all:'Все рейсы'};
-let _printOne=null,_printKey='ready';
-function tripsByStatus(key){
-  let trips=(state.trips||[]).slice();
+let _printOne=null,_printKey='ready',_printCtx=null;
+function adminReportAllowed(ctx){return !ctx||!!(window._currentUser&&window._ADMIN_UID&&window._currentUser.uid===window._ADMIN_UID&&window._adminViewedDriver===ctx);}
+function tripsByStatus(key,ctx){
+  let trips=((ctx?ctx.trips:state.trips)||[]).slice();
   if(key!=='all')trips=trips.filter(t=>(t.trip.status||'active')===key);
   const time=t=>t.trip.dateStart?new Date(t.trip.dateStart).getTime():0;
   return trips.sort((a,b)=>time(b)-time(a));
@@ -6286,16 +6202,18 @@ function renderPrintWindow(){
   let html;
   if(_printOne)html=`<div class="pw-sub">${pdfEsc(_printOne.trip.tripName||'Без названия')}</div>`;
   else html='<div class="pw-sub">Какие рейсы?</div><div class="pw-list" role="radiogroup">'+Object.keys(PRINT_STATUS).map(k=>{
-    const n=tripsByStatus(k).length;
+    const n=tripsByStatus(k,_printCtx).length;
     return`<button type="button" role="radio" aria-checked="${k===_printKey}" class="pw-row${k===_printKey?' on':''}" onclick="pickPrintStatus('${k}')" ${n?'':'disabled'}><i></i><span>${PRINT_STATUS[k]}</span><em>${ripsWord(n)}</em></button>`;
   }).join('')+'</div>';
+  if(_printCtx)html=`<div class="pw-sub">Водитель: ${pdfEsc(_printCtx.name||'Без имени')}</div>`+html;
   html+=`<div class="pw-sub pw-q">Какой отчёт?</div><div class="pw-actions"><button type="button" class="pw-send" onclick="sendReport(false)">Краткий</button><button type="button" class="pw-print" onclick="sendReport(true)">Полный</button></div><div class="pw-note">Откроется окно «Поделиться»: можно отправить или напечатать</div>`;
   document.getElementById('printByStatusContent').innerHTML=html;
 }
 function pickPrintStatus(k){_printKey=k;renderPrintWindow();}
-function openPrintWindow(one){
-  _printOne=one;
-  if(!one&&!tripsByStatus(_printKey).length)_printKey=Object.keys(PRINT_STATUS).find(k=>tripsByStatus(k).length)||'all';
+function openPrintWindow(one,ctx){
+  if(!adminReportAllowed(ctx)){showToast('Доступ к отчёту закрыт','error');return;}
+  _printOne=one;_printCtx=ctx||null;
+  if(!one&&!tripsByStatus(_printKey,_printCtx).length)_printKey=Object.keys(PRINT_STATUS).find(k=>tripsByStatus(k,_printCtx).length)||'all';
   renderPrintWindow();openModal('printByStatusModal');
 }
 function openPrintByStatusModal(){
@@ -6305,12 +6223,15 @@ function openPrintByStatusModal(){
 function generatePDF(){const trip=ct();if(!trip){showToast('Нет активного рейса','error');return;}openPrintWindow(trip);}
 function printSelection(){
   if(_printOne)return{trips:[_printOne],label:_printOne.trip.tripName||'рейс'};
-  return{trips:tripsByStatus(_printKey),label:PRINT_STATUS[_printKey]};
+  return{trips:tripsByStatus(_printKey,_printCtx),label:PRINT_STATUS[_printKey]};
 }
 function sendReport(full){
+  const ctx=_printCtx;
+  if(!adminReportAllowed(ctx)){_printCtx=null;_printOne=null;closeModal('printByStatusModal');showToast('Доступ к отчёту закрыт','error');return;}
   const{trips,label}=printSelection();if(!trips.length){showToast('Нет рейсов с этим статусом','error');return;}
-  closeModal('printByStatusModal');
-  try{sharePdf(reportPdfBytes(trips,full),pdfFileName((full?'полный ':'')+label));}
+  closeModal('printByStatusModal');_printCtx=null;_printOne=null;
+  const fileLabel=(ctx?(full?'полный ':'краткий ')+(ctx.name||'Водитель')+' — ':(full?'полный ':''))+label;
+  try{sharePdf(reportPdfBytes(trips,full,ctx),pdfFileName(fileLabel));}
   catch(e){console.error(e);showToast('Не удалось подготовить PDF','error');}
 }
 
