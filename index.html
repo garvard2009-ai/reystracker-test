@@ -1797,7 +1797,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
       </button>
       <div class="header-right">
         <span id="syncIndicator" role="status" style="font-size:11px;color:var(--muted)"><span class="sync-dot" id="syncDot"></span><span id="syncText">синхр.</span></span>
-        <div id="liveBadge" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="toggleLiveMode()" title="Live каденция: нажмите чтобы включить">
+        <div id="liveBadge" aria-pressed="false" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="toggleLiveMode()" title="Live каденция: нажмите чтобы включить">
           <span class="live-dot"></span>
           <span class="live-label">live</span>
           <span class="live-sum" id="liveSumVal">0.00</span>
@@ -1982,9 +1982,6 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
       <div class="section-header screen-heading-row">
         <div class="section-title">Операции</div>
         <div id="opsCount">0 записей</div>
-      </div>
-      <div id="opsTripInfo"></div>
-      <div class="ops-card">
       <!-- Тумблер «Редактор» — виден только при статусе active. Защита от случайных правок: по умолчанию OFF. -->
       <div class="ops-editor-bar" id="opsEditorBar">
         <span class="ops-editor-info">
@@ -1997,6 +1994,10 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
           <span class="ops-editor-label">Редактор</span>
         </label>
       </div>
+
+      </div>
+      <div id="opsTripInfo"></div>
+      <div class="ops-card">
       <div class="lock-banner">
         <span class="lock-banner-icon"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg></span>
         <span class="lock-banner-text">Рейс <b>закрыт</b> — операции доступны только для просмотра. Чтобы редактировать, измените статус рейса.</span>
@@ -5093,7 +5094,7 @@ function stopLiveMode(showHint){
   }
   const badge=document.getElementById('liveBadge');
   if(badge){
-    badge.classList.remove('on');
+    badge.classList.remove('on');badge.setAttribute('aria-pressed','false');
     badge.title='Live каденция: нажмите чтобы включить';
   }
   const valEl=document.getElementById('liveSumVal');
@@ -5128,7 +5129,7 @@ function updateLiveBtn(){
     return;
   }
   badge.style.display='flex';
-  badge.classList.toggle('on',_liveMode);
+  badge.classList.toggle('on',_liveMode);badge.setAttribute('aria-pressed',String(_liveMode));
   badge.title=_liveMode
     ? 'Live каденция включена — нажмите чтобы выключить'
     : 'Live каденция: нажмите чтобы включить';
@@ -5628,7 +5629,7 @@ function renderOps(filter){
   const trip=ct();const allOps=trip?trip.ops:[];
   const ops=filter==='all'?allOps:allOps.filter(o=>o.type===filter);
   const draftCount=allOps.filter(o=>o.draft).length;
-  document.getElementById('opsCount').innerHTML=`${allOps.length} записей${draftCount?' · <span style="color:var(--accent);font-weight:700">⚠️ '+draftCount+' черновик(ов)</span>':''}`;
+  document.getElementById('opsCount').innerHTML=`${allOps.length}${draftCount?' · <span style="color:var(--accent);font-weight:700">⚠️ '+draftCount+' черн.</span>':''}`;
   if(!ops.length){list.innerHTML=`<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">${allOps.length?'Нет операций этого типа':'Нажмите «+» для добавления'}</div></div>`;return;}
   // Скрываем старую табличную шапку (если есть)
   const headerEl=document.querySelector('.op-list-header');if(headerEl)headerEl.style.display='none';
@@ -6311,11 +6312,10 @@ function notePages(note,x,theme,emit){
   }
 }
 // краткий: одна страница, суммы по категориям
-function drawShortPages(tripObj,opts){
+function drawShortPages(tripObj,opts,emit){
   const P=pdfTheme(),t=tripObj.trip||{},ops=tripObj.ops||[],s=pdfReportSummary(tripObj,opts.ctx);
   const note=splitReportNote(pdfCanvas(P,1),t.tripNote,228);
-  const rowsOf=type=>sumByCategory(ops,type).map(([cat,v])=>[`${cat} (${opsWord(v.n)})`,fmt(v.sum)]);
-  const paint=g=>{
+  let g=pdfCanvas(P,PDF_H);
     const y=pdfHeader(g,tripObj,s,'Краткий',opts);
     // всё про оплату — в своей карточке, в данных рейса остаётся только сам рейс
     const isKad=t.payType==='kadencia',info=pdfTripInfo(t,opts.ctx),payKeys=['Расчёт','Дней к оплате','Суточные','Оплата'];
@@ -6323,12 +6323,46 @@ function drawShortPages(tripObj,opts){
     let ry=y;
     ry+=pdfKvCard(g,280,ry,PDF_W-300,P.cad,isKad?'Каденция':'Ставка',fmt(s.stavka),
       isKad?info.filter(r=>payKeys.includes(r[0])):[['Ставка за рейс',fmt(s.stavka)]],isKad?s.stavkaFormula+(s.stavkaFormula.includes('плюс')?`, всего ${fmt(s.stavka)}`:` = ${fmt(s.stavka)}`):'',10.5,true)+10;
-    pdfGroups(P,s).forEach(([type,title,color,sum])=>{const rows=rowsOf(type);if(rows.length)ry+=pdfKvCard(g,280,ry,PDF_W-300,color,title,fmt(sum),rows,'',10.5,true)+10;});
-    return Math.max(y+left,ry)+20;
+  // Keep the category subtotal once, then list each miscellaneous operation.
+  let X=280,W=PDF_W-300,page=1;
+  const next=()=>{
+    emit(g.cv);g=pdfCanvas(P,PDF_H);X=20;W=PDF_W-40;ry=46;
+    g.font(11,600);g.text(g.wrap(t.tripName||'Без названия',W-140)[0],20,29);
+    g.text('Краткий · лист '+(++page),PDF_W-20,29,P.muted,'right');
   };
-  const need=Math.ceil(paint(pdfCanvas(P,PDF_H)));
-  const g=pdfCanvas(P,Math.max(PDF_H,need));paint(g);
-  const pages=[g.cv];notePages(note,tripObj,P,cv=>pages.push(cv));return pages;
+  pdfGroups(P,s).forEach(([type,title,color,sum])=>{
+    let rows=[],first=true;
+    const card=draw=>pdfKvCard(g,X,ry,W,color,first?title:title+' (продолжение)',first?fmt(sum):'',rows,'',10.5,draw);
+    const flush=()=>{if(rows.length){ry+=card(true)+10;first=false;rows=[];}};
+    const add=(row,reserve=0)=>{
+      rows.push(row);
+      if(ry+card(false)+reserve>PDF_H-20){
+        rows.pop();flush();next();rows.push(row);
+      }
+    };
+    for(const [cat,v] of sumByCategory(ops,type)){
+      const detail=cat==='Иное';
+      add([`${cat} (${opsWord(v.n)})`,fmt(v.sum),detail],detail?64:0);
+      if(!detail)continue;
+      let n=0;
+      for(const o of ops){
+        if(o.type!==type||o.cat!==cat)continue;
+        const id=++n,amount=fmt(o.eur)+' EUR';
+        const cur=o.cur&&o.cur!=='EUR'?' · '+fmt(parseNum(o.sum))+' '+o.cur:'';
+        const caption='№ '+id+(o.date?' · '+fmtDate(o.date):'')+cur+(o.draft?' · Черновик':'');
+        g.font(10.5,600);const max=W-34-g.width(amount);
+        g.font(10.5);const lines=g.wrap(String(o.note||'').trim()||'Без примечания',Math.max(50,max));
+        for(let i=0;i<lines.length;){
+          const label=i?'Иное № '+id+' (продолжение)':caption;
+          const part=lines.slice(i,i+Math.min(24,Math.max(1,Math.floor((PDF_H-ry-96)/13))));
+          add([label+'\n'+part.join('\n'),i?'':amount]);
+          i+=part.length;
+        }
+      }
+    }
+    flush();
+  });
+  emit(g.cv);notePages(note,tripObj,P,emit);
 }
 // полный: все операции, при необходимости на нескольких листах
 function drawFullPages(tripObj,opts,emit){
@@ -6409,7 +6443,7 @@ function reportPdfBytes(trips,full,ctx){
     for(let k=0;k<bin.length;k++)data[k]=bin.charCodeAt(k);
     pages.push({data,w:cv.width,h:cv.height});cv.width=cv.height=0;
   };
-  trips.forEach((t,i)=>{const o={i:i+1,total:trips.length,ctx:ctx||null};if(full)drawFullPages(t,o,emit);else drawShortPages(t,o).forEach(emit);});
+  trips.forEach((t,i)=>{const o={i:i+1,total:trips.length,ctx:ctx||null};if(full)drawFullPages(t,o,emit);else drawShortPages(t,o,emit);});
   return jpegPagesToPdf(pages);
 }
 function pdfFileName(label){return('Отчет '+label).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,80)+'.pdf';}
@@ -6914,6 +6948,80 @@ body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
 @media(max-height:500px){
   #app #screen-trip .screen-heading,#app #screen-ops .screen-heading,#app #screen-settings .screen-heading,#app #screen-summary .screen-heading{position:relative}
   #app .header #liveBadge{min-height:34px}
+}
+</style>
+<style id="compact-v23">
+/* One header row, including when LIVE is active. */
+#app .header #liveBadge{min-height:32px;padding:3px 8px!important;gap:4px;border-radius:17px!important}
+#app #liveBadge:not(.on)::after{content:none}
+#app #liveBadge .live-dot{animation:livePulse 1.6s ease-in-out infinite}
+#app #liveBadge #liveSumVal{font-size:12px!important;font-weight:650;line-height:1.15;animation:amountPulse 1.6s ease-in-out infinite}
+@keyframes amountPulse{50%{opacity:.68}}
+@media(prefers-reduced-motion:reduce){
+ #app #liveBadge .live-dot,#app #liveBadge #liveSumVal{animation:none}
+}
+@media(max-width:540px){
+ #app .header .header-top{grid-template-columns:minmax(0,1fr) auto auto auto;gap:5px;align-items:center;padding:0 10px 4px!important}
+ #app .header #syncIndicator{grid-area:1/2;font-size:11px!important}
+ #app .header #liveBadge{grid-area:1/3;max-width:33vw}
+ #app .header #userAvatarWrap{grid-area:1/4}
+ #app .header #liveBadge.on{width:min(33vw,126px);flex-wrap:wrap;row-gap:0;padding:3px 6px!important}
+ #app #liveBadge.on #liveSumVal{flex:1 0 100%;text-align:center;min-width:0}
+ #app .header .trips-btn{gap:4px!important;padding-inline:0!important}
+ #app .header:has(#liveBadge.on) #tripsBtnCount{display:none!important}
+ #app #screen-ops .screen-heading{padding-block:3px}
+ #app #screen-ops .screen-heading-row{gap:5px;justify-content:flex-start}
+ #app #screen-ops .section-title{font-size:18px!important}
+ #app #screen-ops #opsCount{font-size:11px;max-width:30%}
+ #app #screen-ops #opsEditorBar{margin:0 0 0 auto!important;padding:0!important;border:0!important;width:auto;flex:none}
+ #app #screen-ops .ops-editor-toggle{min-height:34px;gap:5px}
+ #app #screen-ops .ops-editor-label{font-size:12px}
+ #app #screen-ops .screen-heading .ops-card{margin:3px 0!important;padding:0!important}
+ #app #screen-ops .screen-heading .filter-tabs{display:grid;grid-template-columns:.7fr 1.25fr 1fr 1.1fr;gap:2px;margin:0!important}
+ #app #screen-ops .filter-tabs .filter-tab{min-height:34px;padding:3px 0!important;font-size:clamp(11px,3.3vw,13px)!important}
+ #app #screen-ops .lock-banner{margin:0 0 4px;padding:5px 8px;font-size:11px}
+}
+#app #screen-ops #opsEditorBar .ops-editor-info{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#app #screen-ops #opsEditorBar{padding:0!important;border:none!important;width:auto}
+@media(max-width:365px){
+ #app .header:has(#liveBadge[style*="flex"]) #tripsBtnCount{display:none!important}
+ #app .header .header-top{gap:3px}
+ #app .header #liveBadge.on #liveSumVal{font-size:10px!important}
+ #app .header #syncIndicator{font-size:10px!important}
+ #app .header .hdr-chev{display:none}
+}
+@media(max-width:319px){
+ #app .header #syncText{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
+ #app #screen-ops .section-title{font-size:16px!important}
+}
+@media(min-width:370px) and (max-width:540px){
+ #app #screen-trip .screen-heading{padding-block:3px;position:relative}
+ #app #screen-trip .screen-heading-row,#app #screen-trip .current-trip-name{display:none}
+ #app #screen-trip .screen-trip-info,#app #screen-trip .screen-trip-meta-row{margin:0!important}
+ #app #screen-trip #tripFormWrap>.card{padding:6px 9px;margin:0 0 5px}
+ #app #screen-trip #tripFormWrap>.card>.card-title{display:none}
+ #app #screen-trip #tripFormWrap .field{min-width:0;margin:0 0 4px}
+ #app #screen-trip #tripFormWrap .field label{font-size:11.5px!important;line-height:1.2;margin:0 0 2px}
+ #app #screen-trip #tripFormWrap .field input{height:37px!important;min-height:37px!important;min-width:0}
+ #app #screen-trip #tripFormWrap .status-btn,#app #screen-trip #tripFormWrap .pay-btn{min-height:36px;padding:3px 2px!important}
+ #app #screen-trip #tripFormWrap .pay-btn br{display:none}
+ #app #screen-trip #tripFormWrap .date-fields{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)!important;gap:7px;margin:0}
+ #app #screen-trip #tripFormWrap .date-fields>.field{display:block}
+ #app #screen-trip #tripFormWrap .date-line{grid-template-columns:minmax(0,1fr) 36px;gap:2px!important}
+ #app #screen-trip #tripFormWrap .date-line input{padding:0 3px!important;width:100%}
+ #app #screen-trip #tripFormWrap .date-line .date-today-btn{height:37px;width:36px;min-height:0}
+ #app #screen-trip #tripFormWrap .dur-box{margin:0}
+ #app #screen-trip #tripFormWrap .dur-box>div{padding:4px 7px;min-height:0}
+ #app #screen-trip #tripFormWrap #kadRow{min-height:36px;margin:3px 0}
+ #app #screen-trip #tripFormWrap :is(.rates-grid,#stavkaFields,#kadenciaFields)>.field{display:flex;align-items:center;gap:5px;margin:0;min-height:0}
+ #app #screen-trip #tripFormWrap .rates-grid>.field label{flex:none;margin:0}
+ #app #screen-trip #tripFormWrap .rates-grid>.field input{flex:1;width:0;padding:0 5px!important}
+ #app #screen-trip #tripFormWrap>.card:has(#tripNote){padding-block:2px}
+ #app #screen-trip #tripFormWrap .field:has(#tripNote){margin:0;flex-wrap:nowrap}
+ #app #screen-trip #tripFormWrap .save-btn-wrap{margin:0!important;padding:0!important}
+ #app #screen-trip #tripFormWrap #btnManualSave{min-height:38px}
+ #app #screen-trip #tripFormWrap #saveStatus{margin-top:3px!important}
+ #app #screen-trip #tripFormWrap .lock-banner{padding:5px 8px;margin:0 0 5px;font-size:11px}
 }
 </style>
 <script id="kb-guard">
