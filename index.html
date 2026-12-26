@@ -6828,7 +6828,6 @@ body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
   #app #screen-trip .field-row{gap:2px 8px}
   #app #screen-settings .skin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   #app #screen-ops .filter-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
-  #app #screen-ops .screen-heading{position:relative}
   #app #screen-trips .trips-filter-chip{flex-direction:column;gap:2px}
   #app #screen-trips .trips-filter-chip .trips-filter-chip-dot{display:none!important}
   #app #screen-trips .trips-filter-chip.on .trips-filter-chip-name{color:var(--accent);font-weight:700!important}
@@ -6899,7 +6898,7 @@ body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
   #app #screen-trip #stavkaFields .field input,#app #screen-trip #kadenciaFields .field input{width:100%}
 }
 @media(max-height:500px){
-  #app #screen-trip .screen-heading,#app #screen-ops .screen-heading,#app #screen-settings .screen-heading,#app #screen-summary .screen-heading{position:relative}
+  #app #screen-trip .screen-heading,#app #screen-settings .screen-heading,#app #screen-summary .screen-heading{position:relative}
   #app .header #liveBadge{min-height:34px}
 }
 </style>
@@ -7033,6 +7032,21 @@ body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
  #app #screen-trips .status-total-val{font-size:14px!important}
  #app #screen-trips .status-total-name{font-size:11px!important}
  #app #screen-trips .trips-filter-chip-count{font-size:10px!important}
+}
+
+/* Operations: pin the controls to the scroll container, including the final row.
+   The chevron and drag handle reserve the same space to avoid reflow on edit. */
+#app #screen-ops.active>.screen-heading{position:sticky;top:0;z-index:35}
+body[data-screen="ops"] #app>.content{padding-bottom:0;overscroll-behavior-y:contain}
+#app #screen-ops.active{padding-bottom:calc(168px + var(--edge-b))}
+#app #screen-ops :is(.op-row-chev,.op-row-drag){flex:0 0 36px;width:36px;min-height:44px;text-align:center;align-content:center;line-height:1}
+#app #screen-ops .op-row-chev{line-height:44px}
+@media(max-height:500px){
+ #app #screen-ops.active>.screen-heading{padding-block:2px}
+ #app #screen-ops.active #opsTripInfo>div{display:none}
+ #app #screen-ops.active .ops-card{margin-block:2px!important;padding-block:0!important}
+ #app #screen-ops.active .filter-tabs{margin-top:0!important}
+ #app #screen-ops.active :is(.filter-tab,.ops-editor-toggle){min-height:32px}
 }
 </style>
 <script id="kb-guard">
