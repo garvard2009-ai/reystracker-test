@@ -4177,12 +4177,11 @@ function replayPendingStatuses(uid,newState){
     const t=newState.trips.find(t=>String(t.id)===id);
     if(!['active','ready','closed'].includes(p.status)||!Number.isFinite(p.at)||!t?.trip){delete entries[id];conflict=true;continue;}
     const remote=t.trip.status||'active';
-    if(remote===p.status && (p.status==='active'||!t.trip.liveOn)){delete entries[id];continue;}
+    if(remote===p.status){delete entries[id];continue;}
     if(remote!==p.previous && remote!==p.status && (t.lastEdit||0)>p.at){delete entries[id];conflict=true;continue;}
     t.trip.status=p.status;
     if(p.status==='closed')t.trip.roundGroups=true;
     t.lastEdit=Math.max(t.lastEdit||0,p.at);
-    if(p.status!=='active')t.trip.liveOn=false;
     changed=true;
   }
   writePendingStatuses(uid,entries);
@@ -4575,11 +4574,7 @@ function createNewTrip(){
   if(p.ask)openKadSheet(true);else showToast('Новый рейс создан — заполните данные', 'success');
 }
 function switchToTrip(id){
-  // Останавливаем интервал live от предыдущего рейса БЕЗ вызова stopLiveMode —
-  // тот сохранил бы liveOn=false в предыдущий рейс. А нам нужно сохранить его состояние как было.
-  // loadTripForm ниже → restoreLiveFromTrip сам решит, включать ли live для НОВОГО рейса по его флагу.
-  if(_liveTimer){clearInterval(_liveTimer);_liveTimer=null;}
-  _liveMode=false;
+  stopLiveMode();
   state.currentTripId=id;
   _readyFieldsSnapshot=null; // сброс снимка при переключении рейса
   save();
@@ -4913,7 +4908,7 @@ function setPayType(type,renderOnly=false,confirmed=false){
 function loadTripForm(){
   if(!document.getElementById("modalOverlay").classList.contains("open")&&!document.getElementById("opEditModal").classList.contains("open"))updateCurDropdowns();
   stampKad();
-  const trip=ct();if(!trip){updateSelector();updateOpsNavLock();applyLockState();return;}
+  const trip=ct();if(!trip){updateSelector();updateOpsNavLock();applyLockState();updateLiveBtn();return;}
   const t=trip.trip;loadStatus();
   ['tripName','dateStart','timeStart','dateEnd','timeEnd','stavkaEUR','dailyRate','rateEURPLN','rateEURBYN','tripNote'].forEach(id=>{
     const el=document.getElementById(id);if(!el)return;
@@ -4926,47 +4921,30 @@ function loadTripForm(){
   restoreLiveFromTrip();
 }
 
-// Восстанавливает live-режим из сохранённого флага trip.trip.liveOn.
-// Вызывается из loadTripForm (при инициализации, switchToTrip, приходе данных из облака).
-// Если флаг включён И каденция доступна И статус 'active' — запускает live.
-// Если флаг включён, но каденция недоступна или статус не 'active' — сбрасывает флаг.
+// Локальное предпочтение интерфейса. Старый флаг читаем только как начальное значение.
+function liveKey(trip){
+  return JSON.stringify(['reys-live-ui',window._currentUser?.uid||'',trip.id]);
+}
+const livePrefs=new Map();
+function rememberLive(trip,on){
+  if(!trip)return;
+  const key=liveKey(trip);
+  livePrefs.set(key,on);
+  try{localStorage.setItem(key,on?'1':'0')}catch{}
+}
 function restoreLiveFromTrip(){
   const trip=ct();
-  if(!trip){
-    // Нет активного рейса — гарантированно выключаем
-    if(_liveMode){_liveMode=false; if(_liveTimer){clearInterval(_liveTimer);_liveTimer=null;}}
-    updateLiveBtn();
-    return;
+  stopLiveMode();
+  if(!trip){updateLiveBtn();return;}
+  const key=liveKey(trip);
+  let on=livePrefs.get(key);
+  if(on===undefined){
+    let stored=null;
+    try{stored=localStorage.getItem(key)}catch{}
+    on=stored==null?!!trip.trip.liveOn:stored==='1';
   }
-  const wantOn=!!trip.trip.liveOn;
-  // Проверяем, можно ли вообще включить live для этого рейса
-  const canRun=calcLiveKadSum()!==null && (trip.trip.status||'active')==='active';
-  if(wantOn && canRun){
-    // Запускаем БЕЗ повторного сохранения (флаг уже стоит) и БЕЗ toast (пользователь не нажимал кнопку)
-    if(_liveTimer)clearInterval(_liveTimer);
-    _liveMode=true;
-    _liveTimer=setInterval(updateLiveBadge,1000);
-    updateLiveBadge();
-    updateLiveBtn();
-    console.log('[LIVE] Восстановлен для рейса', trip.id);
-  } else {
-    // Был включён, но условия больше не выполняются — гасим
-    if(_liveMode){
-      _liveMode=false;
-      if(_liveTimer){clearInterval(_liveTimer);_liveTimer=null;}
-    }
-    // Если флаг в данных стоит, а условия не выполняются — сбрасываем флаг (рейс уже не подходит для live)
-    if(wantOn && !canRun){
-      trip.trip.liveOn=false;
-      // Не вызываем save() здесь — это пересохранит весь рейс при простом просмотре.
-      // Флаг останется в локальном state, при следующем изменении рейса save() его подхватит.
-    }
-    const badge=document.getElementById('liveBadge');
-    if(badge)badge.classList.remove('on');
-    const valEl=document.getElementById('liveSumVal');
-    if(valEl)valEl.textContent='0.00';
-    updateLiveBtn();
-  }
+  if(on && liveAvailable(trip))startLiveMode();
+  else updateLiveBtn();
 }
 function updateDays(){
   const d1=document.getElementById('dateStart').value,t1=document.getElementById('timeStart').value;
@@ -5013,7 +4991,7 @@ function stopDurationLive(){
 }
 
 // ===== LIVE-РЕЖИМ КАДЕНЦИИ =====
-let _liveMode=false;
+let _liveMode=false,_liveOwner=null;
 let _liveTimer=null;
 
 function calcLiveKadSum(){
@@ -5034,10 +5012,11 @@ function updateLiveBadge(){
   const valEl=document.getElementById('liveSumVal');
   if(!badge||!valEl)return;
   if(!_liveMode)return;   // выключен — нечего обновлять, класс .on убирает stopLiveMode/updateLiveBtn
+  if(!liveAvailable(ct()) || _liveOwner!==liveKey(ct())){restoreLiveFromTrip();return;}
   const sum=calcLiveKadSum();
   if(sum===null){
     // каденция стала недоступна (стёрли дату/суточные или сменили тип) — выключаем тихо
-    stopLiveMode(false);
+    stopLiveMode();
     return;
   }
   // Считаем итого на руки — формула идентична calcSummaryFor:
@@ -5060,79 +5039,53 @@ function updateLiveBadge(){
   badge.classList.add('on');
 }
 
+function liveAvailable(trip){
+  const t=trip?.trip;
+  return !!t && (t.status||'active')==='active' && t.payType==='kadencia' && parseNum(t.dailyRate)>0 && !!t.dateStart;
+}
 function startLiveMode(){
-  if(isTripLocked()||isTripReady())return;
-  const sum=calcLiveKadSum();
-  if(sum===null){showToast('Включите каденцию и укажите суточные','error');return;}
+  if(!liveAvailable(ct()))return;
+  _liveOwner=liveKey(ct());
   _liveMode=true;
-  // Сохраняем флаг в рейсе — чтобы live переживал перезаход и синхронизировался между устройствами
-  const trip=ct();
-  if(trip){
-    trip.trip.liveOn=true;
-    trip.lastEdit=Date.now();
-    save();
-  }
   if(_liveTimer)clearInterval(_liveTimer);
   _liveTimer=setInterval(updateLiveBadge,1000);
-  updateLiveBadge();    // сразу обновляем сумму
-  updateLiveBtn();      // подсказка/класс
-  showToast('Live-режим включён','success');
+  updateLiveBadge();
+  updateLiveBtn();
 }
-
-function stopLiveMode(showHint){
-  const wasOn=_liveMode;
+function stopLiveMode(){
+  _liveOwner=null;
   _liveMode=false;
-  if(_liveTimer){clearInterval(_liveTimer);_liveTimer=null;}
-  // Сохраняем выключенное состояние в рейс. Параметр persist=false (передаётся через showHint===false
-  // при автоматическом выключении из-за смены статуса/типа оплаты) НЕ влияет на сохранение —
-  // флаг всегда отражает реальное намерение пользователя или системы.
-  const trip=ct();
-  if(trip && trip.trip.liveOn){
-    trip.trip.liveOn=false;
-    trip.lastEdit=Date.now();
-    save();
-  }
+  if(_liveTimer)clearInterval(_liveTimer);
+  _liveTimer=null;
   const badge=document.getElementById('liveBadge');
   if(badge){
-    badge.classList.remove('on');badge.setAttribute('aria-pressed','false');
+    badge.classList.remove('on');
+    badge.setAttribute('aria-pressed','false');
     badge.title='Live каденция: нажмите чтобы включить';
   }
-  const valEl=document.getElementById('liveSumVal');
-  if(valEl)valEl.textContent='0.00';
-  // Подсказку показываем только если live действительно был включён И пользователь не запрашивал «тихое» выключение
-  if(showHint!==false && wasOn)showToast('Перепроверьте дату и время окончания рейса','');
+  const val=document.getElementById('liveSumVal');
+  if(val)val.textContent='';
 }
-
 window.toggleLiveMode=function(){
-  if(_liveMode)stopLiveMode(true);
-  else startLiveMode();
+  const trip=ct();
+  if(!liveAvailable(trip)){updateLiveBtn();return;}
+  if(_liveMode)stopLiveMode();else startLiveMode();
+  rememberLive(trip,_liveMode);
 };
-
-// Управляет ВИДИМОСТЬЮ кнопки в шапке.
-// Кнопка показывается когда:
-//   1. У активного рейса тип оплаты «каденция»
-//   2. Заполнены суточные и дата начала
-//   3. Статус рейса = 'active' (в работе). При 'ready' или 'closed' live не нужен —
-//      рейс уже сдан/закрыт, итоговую сумму считает основной расчёт.
-// Класс .on отражает текущее состояние _liveMode.
-// Если кнопка стала недоступна — live принудительно тихо выключаем.
 function updateLiveBtn(){
   const badge=document.getElementById('liveBadge');
   if(!badge)return;
   const trip=ct();
-  const status=trip?(trip.trip.status||'active'):'active';
-  const isKad=trip&&(trip.trip.payType||'')==='kadencia'&&parseNum(trip.trip.dailyRate)>0&&trip.trip.dateStart;
-  const shouldShow=isKad&&status==='active';
-  if(!shouldShow){
-    if(_liveMode)stopLiveMode(false);  // тихо выключаем
+  if(!liveAvailable(trip)){
+    if(_liveMode && trip && _liveOwner===liveKey(trip))rememberLive(trip,false);
+    stopLiveMode();
     badge.style.display='none';
     return;
   }
   badge.style.display='flex';
-  badge.classList.toggle('on',_liveMode);badge.setAttribute('aria-pressed',String(_liveMode));
-  badge.title=_liveMode
-    ? 'Live каденция включена — нажмите чтобы выключить'
-    : 'Live каденция: нажмите чтобы включить';
+  badge.classList.toggle('on',_liveMode);
+  badge.setAttribute('aria-pressed',String(_liveMode));
+  badge.title=_liveMode?'Live каденция включена — нажмите чтобы выключить':'Live каденция: нажмите чтобы включить';
 }
 window.updateLiveBtn=updateLiveBtn;
 function setStatus(val){
@@ -5173,7 +5126,7 @@ function setStatus(val){
     target.trip.status=val;
     if(val==='closed')target.trip.roundGroups=true;
     target.lastEdit=Date.now();
-    if(val!=='active')target.trip.liveOn=false;
+    if(val!=='active')rememberLive(target,false);
     recordPendingStatus(target,previous);
     // Persist now, even if this tap follows an initial snapshot or the user immediately leaves.
     save({force:true,immediate:true});
@@ -6906,7 +6859,7 @@ body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
 @media(orientation:landscape) and (max-height:500px){
   #app .header .header-top{max-width:none}
   #app .nav-btn{min-height:42px;flex-direction:row;align-items:center;justify-content:center}
-  #app .header:has(#liveBadge.on) .trips-btn-count{display:none!important}
+
 }
 @media(pointer:coarse){
   #app input,#app textarea,.modal input,.modal textarea{scroll-margin-block:72px}
@@ -6969,7 +6922,7 @@ body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
  #app .header #userAvatarWrap{grid-area:1/4}
  #app .header #liveBadge.on{padding-inline:6px!important}
  #app .header .trips-btn{gap:4px!important;padding-inline:0!important}
- #app .header:has(#liveBadge.on) #tripsBtnCount{display:none!important}
+ #app .header #tripsBtnCount{min-width:20px;padding:0 4px!important;font-size:11px!important}
  #app #screen-ops .screen-heading{padding-block:3px}
  #app #screen-ops .screen-heading-row{gap:5px;justify-content:flex-start}
  #app #screen-ops .section-title{font-size:18px!important}
@@ -6985,15 +6938,15 @@ body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
 #app #screen-ops #opsEditorBar .ops-editor-info{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #app #screen-ops #opsEditorBar{padding:0!important;border:none!important;width:auto}
 @media(max-width:365px){
- #app .header:has(#liveBadge[style*="flex"]) #tripsBtnCount{display:none!important}
+ #app .header #tripsBtnCount{min-width:17px;padding:0 3px!important;font-size:10px!important}
  #app .header .header-top{gap:3px}
  #app .header #liveBadge.on{gap:2px;padding-inline:4px!important}
  #app .header #liveBadge.on #liveSumVal,#app .header #liveBadge.on .live-label{font-size:9.5px!important}
  #app .header #syncIndicator{font-size:10px!important}
  #app .header .hdr-chev{display:none}
 }
-@media(max-width:339px){
- #app .header:has(#liveBadge.on) #syncText{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
+@media(max-width:355px){
+ #app .header:has(#liveBadge[style*="flex"]) #syncText{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
 }
 @media(max-width:319px){
  #app .header #syncText{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}
