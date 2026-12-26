@@ -1797,7 +1797,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
       </button>
       <div class="header-right">
         <span id="syncIndicator" role="status" style="font-size:11px;color:var(--muted)"><span class="sync-dot" id="syncDot"></span><span id="syncText">синхр.</span></span>
-        <div id="liveBadge" aria-pressed="false" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="toggleLiveMode()" title="Live каденция: нажмите чтобы включить">
+        <div id="liveBadge" aria-pressed="false" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="toggleLiveMode()" title="Показать зарплату с начала рейса по минутам">
           <span class="live-dot"></span>
           <span class="live-label">live</span>
           <span class="live-sum" id="liveSumVal">0.00</span>
@@ -4631,12 +4631,13 @@ function updateSelector(){
     if(trip)info.querySelector('b').textContent=trip.trip.tripName||'Без названия';
   }
 
-  // Счётчик в кнопке «Рейсы»: только рейсы «В работе»
+  // Все незакрытые рейсы независимо от фильтров списка.
   const cntEl=document.getElementById('tripsBtnCount');
   if(cntEl){
-    const total=(state.trips||[]).filter(t=>(t.trip.status||'active')==='active').length;
-    if(total>0){cntEl.textContent=total;cntEl.style.display='';}
-    else{cntEl.style.display='none';}
+    const total=(state.trips||[]).filter(t=>['active','ready'].includes(t.trip.status||'active')).length;
+    cntEl.textContent=String(total);
+    cntEl.style.display='';
+    cntEl.title='В работе и к сдаче — '+total;
   }
 
   // Видимость баннера и формы рейса (на screen-trip)
@@ -4994,51 +4995,34 @@ function stopDurationLive(){
 let _liveMode=false,_liveOwner=null;
 let _liveTimer=null;
 
+// Информационный счётчик зарплаты. Округляем только итог за все полные минуты.
 function calcLiveKadSum(){
   const trip=ct();
-  if(!trip)return null;
+  if(!liveAvailable(trip))return null;
   const t=trip.trip;
-  if((t.payType||'')!=='kadencia')return null;
-  const daily=parseNum(t.dailyRate);
-  if(!daily||!t.dateStart)return null;
-  // Live считает фактическое время от dateStart до сейчас — независимо от dateEnd.
-  // Это информационный режим: пользователь видит «сколько накапало бы прямо сейчас».
-  const now=new Date(),z=n=>String(n).padStart(2,'0');
-  if(new Date(t.dateStart+'T'+(t.timeStart||'00:00'))>=now)return 0;
-  return calcKadencia({...t,kadDaysManual:'',dateEnd:`${now.getFullYear()}-${z(now.getMonth()+1)}-${z(now.getDate())}`,timeEnd:`${z(now.getHours())}:${z(now.getMinutes())}`},daily).pay;
+  const start=new Date(t.dateStart+'T'+(t.timeStart||'00:00')).getTime();
+  if(!Number.isFinite(start))return null;
+  const minutes=Math.max(0,Math.floor((Date.now()-start)/60000));
+  return minutes*parseNum(t.dailyRate)/1440;
 }
 function updateLiveBadge(){
-  const badge=document.getElementById('liveBadge');
-  const valEl=document.getElementById('liveSumVal');
-  if(!badge||!valEl)return;
-  if(!_liveMode)return;   // выключен — нечего обновлять, класс .on убирает stopLiveMode/updateLiveBtn
+  if(!_liveMode)return;
   if(!liveAvailable(ct()) || _liveOwner!==liveKey(ct())){restoreLiveFromTrip();return;}
-  const sum=calcLiveKadSum();
-  if(sum===null){
-    // каденция стала недоступна (стёрли дату/суточные или сменили тип) — выключаем тихо
-    stopLiveMode();
-    return;
-  }
-  // Считаем итого на руки — формула идентична calcSummaryFor:
-  // total = debt + stavka(live) + bonus + expenses - advance
-  const trip=ct();
-  let expenses=0,advances=0,bonuses=0;
-  if(trip){
-    (trip.ops||[]).forEach(o=>{
-      const e=parseNum(o.eur);
-      if(o.type==='расходы')expenses+=e;
-      else if(o.type==='аванс')advances+=e;
-      else if(o.type==='премия')bonuses+=e;
-    });
-    const debt=closedDebt(trip.trip);
-    const net=netPay(trip.trip,debt,sum,bonuses,expenses,advances);
-    valEl.textContent=fmt(net)+' EUR';
-  } else {
-    valEl.textContent=fmt(sum)+' EUR';
-  }
-  badge.classList.add('on');
+  const val=document.getElementById('liveSumVal');
+  const pay=calcLiveKadSum();
+  const label=pay===null?'—':fmt(pay)+' EUR';
+  if(val && val.textContent!==label)val.textContent=label;
 }
-
+function refreshLiveClock(){
+  clearTimeout(_liveTimer);
+  _liveTimer=null;
+  if(!_liveMode)return;
+  updateLiveBadge();
+  if(_liveMode && _liveTimer===null && !document.hidden)
+    _liveTimer=setTimeout(refreshLiveClock,60000-Date.now()%60000+25);
+}
+document.addEventListener('visibilitychange',refreshLiveClock);
+window.addEventListener('pageshow',refreshLiveClock);
 function liveAvailable(trip){
   const t=trip?.trip;
   return !!t && (t.status||'active')==='active' && t.payType==='kadencia' && parseNum(t.dailyRate)>0 && !!t.dateStart;
@@ -5047,21 +5031,18 @@ function startLiveMode(){
   if(!liveAvailable(ct()))return;
   _liveOwner=liveKey(ct());
   _liveMode=true;
-  if(_liveTimer)clearInterval(_liveTimer);
-  _liveTimer=setInterval(updateLiveBadge,1000);
-  updateLiveBadge();
   updateLiveBtn();
 }
 function stopLiveMode(){
   _liveOwner=null;
   _liveMode=false;
-  if(_liveTimer)clearInterval(_liveTimer);
+  if(_liveTimer)clearTimeout(_liveTimer);
   _liveTimer=null;
   const badge=document.getElementById('liveBadge');
   if(badge){
     badge.classList.remove('on');
     badge.setAttribute('aria-pressed','false');
-    badge.title='Live каденция: нажмите чтобы включить';
+    badge.title='Показать зарплату с начала рейса по минутам';
   }
   const val=document.getElementById('liveSumVal');
   if(val)val.textContent='';
@@ -5085,7 +5066,8 @@ function updateLiveBtn(){
   badge.style.display='flex';
   badge.classList.toggle('on',_liveMode);
   badge.setAttribute('aria-pressed',String(_liveMode));
-  badge.title=_liveMode?'Live каденция включена — нажмите чтобы выключить':'Live каденция: нажмите чтобы включить';
+  badge.title=_liveMode?'Зарплата за прошедшие минуты без операций. Нажмите, чтобы скрыть':'Показать зарплату с начала рейса по минутам';
+  if(_liveMode)refreshLiveClock();
 }
 window.updateLiveBtn=updateLiveBtn;
 function setStatus(val){
@@ -6527,7 +6509,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(id==='rateEURPLN'||id==='rateEURBYN'||id==='stavkaEUR'||id==='dailyRate')updateOpsNavLock();
     // Live-кнопка зависит от: типа оплаты (через setPayType), суточных, даты начала, статуса рейса.
     // dateEnd НЕ влияет — live имеет информационный характер и работает независимо от даты окончания.
-    if(id==='dailyRate'||id==='dateStart')if(window.updateLiveBtn)updateLiveBtn();
+    if(id==='dailyRate'||id==='dateStart'||id==='timeStart')if(window.updateLiveBtn)updateLiveBtn();
   }
 
   bindTripFields(applyFieldSideEffects);
