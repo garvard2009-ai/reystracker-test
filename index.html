@@ -1786,6 +1786,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
 
 <!-- ===== MAIN APP ===== -->
 <div id="app">
+  <button type="button" id="resolveConflict" hidden onclick="resolveSyncConflict()">Конфликт сохранения · Скачать копию и обновить</button>
   <div class="header">
     <div class="header-top">
       <button class="trips-btn" onclick="showScreen('trips')" id="btnOpenTrips">
@@ -1795,8 +1796,8 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
         
       </button>
       <div class="header-right">
-        <span id="syncIndicator" style="font-size:11px;color:var(--muted)"><span class="sync-dot" id="syncDot"></span><span id="syncText">синхр.</span></span>
-        <div id="liveBadge" onclick="toggleLiveMode()" title="Live каденция: нажмите чтобы включить">
+        <span id="syncIndicator" role="status" style="font-size:11px;color:var(--muted)"><span class="sync-dot" id="syncDot"></span><span id="syncText">синхр.</span></span>
+        <div id="liveBadge" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="toggleLiveMode()" title="Live каденция: нажмите чтобы включить">
           <span class="live-dot"></span>
           <span class="live-label">live</span>
           <span class="live-sum" id="liveSumVal">0.00</span>
@@ -1901,20 +1902,20 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
               <button class="status-btn" data-status="closed" onclick="setStatus('closed')">Закрыт</button>
             </div>
           </div>
-          <div class="field-row">
+          <div class="field-row date-fields">
             <div class="field"><label>Дата начала <span class="req">*</span></label>
-              <div style="display:flex;gap:5px"><input type="date" id="dateStart" style="flex:1"/><button type="button" class="date-today-btn" onclick="setTripDateNow('dateStart')" title="Сегодня"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></button></div>
+              <div class="date-line" style="display:flex;gap:5px"><input type="date" id="dateStart" style="flex:1"/><button type="button" class="date-today-btn" aria-label="Сегодня, дата начала" onclick="setTripDateNow('dateStart')" title="Сегодня"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></button></div>
             </div>
             <div class="field"><label>Время начала</label>
-              <div style="display:flex;gap:5px"><input type="time" id="timeStart" style="flex:1"/><button type="button" class="date-today-btn" onclick="setTripTimeNow('timeStart')" title="Сейчас"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></button></div>
+              <div class="date-line" style="display:flex;gap:5px"><input type="time" id="timeStart" style="flex:1"/><button type="button" class="date-today-btn" aria-label="Сейчас, время начала" onclick="setTripTimeNow('timeStart')" title="Сейчас"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></button></div>
             </div>
           </div>
-          <div class="field-row">
+          <div class="field-row date-fields">
             <div class="field"><label>Дата конца</label>
-              <div style="display:flex;gap:5px"><input type="date" id="dateEnd" style="flex:1"/><button type="button" class="date-today-btn" onclick="setTripDateNow('dateEnd')" title="Сегодня"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></button></div>
+              <div class="date-line" style="display:flex;gap:5px"><input type="date" id="dateEnd" style="flex:1"/><button type="button" class="date-today-btn" aria-label="Сегодня, дата конца" onclick="setTripDateNow('dateEnd')" title="Сегодня"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></button></div>
             </div>
             <div class="field"><label>Время конца</label>
-              <div style="display:flex;gap:5px"><input type="time" id="timeEnd" style="flex:1"/><button type="button" class="date-today-btn" onclick="setTripTimeNow('timeEnd')" title="Сейчас"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></button></div>
+              <div class="date-line" style="display:flex;gap:5px"><input type="time" id="timeEnd" style="flex:1"/><button type="button" class="date-today-btn" aria-label="Сейчас, время конца" onclick="setTripTimeNow('timeEnd')" title="Сейчас"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg></button></div>
             </div>
           </div>
           <div id="dateOrderWarn" hidden>Конец рейса раньше начала. Проверьте даты и время.</div><div class="dur-box"><div id="daysInfo" style="display:none">
@@ -1929,8 +1930,8 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
         <div class="card">
           <div class="card-title"><span class="tile t-green"><svg class="i" aria-hidden="true"><use href="#i-card"/></svg></span>Оплата и курсы валют</div>
           <div class="pay-toggle">
-            <button class="pay-btn active" id="payTypeStavka" onclick="setPayType('stavka')">Ставка <br>за рейс</button>
-            <button class="pay-btn" id="payTypeKad" onclick="setPayType('kadencia')">Каденция <br>(сут × ставка)</button>
+            <button class="pay-btn active" id="payTypeStavka" onclick="commitTripForm(()=>setPayType('stavka'))">Ставка <br>за рейс</button>
+            <button class="pay-btn" id="payTypeKad" onclick="commitTripForm(()=>setPayType('kadencia'))">Каденция <br>(сут × ставка)</button>
           </div>
           <div id="stavkaFields">
             <div class="field"><label>Ставка за рейс (EUR)</label><input type="text" id="stavkaEUR" placeholder="0" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*"/></div>
@@ -1939,7 +1940,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
             <div class="field"><label>Суточные (EUR/день)</label><input type="text" id="dailyRate" placeholder="0" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" oninput="updateKadFormula()"/></div>
             <button type="button" class="kad-row" id="kadRow" onclick="openKadSheet()"><span>Расчёт</span><span class="kad-row-val"><b id="kadRowName"></b><small id="kadRowSum"></small></span><i>›</i></button>
           </div>
-          <div class="field-row">
+          <div class="field-row rates-grid">
             <div class="field"><label id="labelCur2">EUR/PLN</label><input type="text" id="rateEURPLN" placeholder="напр. 4.21" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*"/></div>
             <div class="field"><label id="labelCur3">EUR/BYN</label><input type="text" id="rateEURBYN" placeholder="напр. 3.20" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*"/></div>
           </div>
@@ -2010,7 +2011,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
       </div>
       <div id="opsList"></div>
     </div>
-    <button class="fab" id="fabAddOp" onclick="openAddOp()" style="display:none">+</button>
+    <button class="fab" id="fabAddOp" aria-label="Добавить операцию" onclick="openAddOp()" style="display:none">+</button>
 
     <!-- SUMMARY SCREEN -->
     <div class="screen" id="screen-summary">
@@ -2103,13 +2104,13 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
         <div class="card-title"><span class="tile t-blue"><svg class="i" aria-hidden="true"><use href="#i-swap"/></svg></span>Названия валют</div>
         <div class="settings-subgroup-label">Валюта 2</div>
         <div style="display:grid;grid-template-columns:1fr 70px;gap:5px;margin-bottom:7px">
-          <input type="text" id="cur2Name" class="settings-input" placeholder="PLN" maxlength="6" oninput="saveCurSettings()"/>
-          <input type="text" id="cur2Symbol" class="settings-input" placeholder="zł" maxlength="4" oninput="saveCurSettings()" style="text-align:center"/>
+          <input type="text" id="cur2Name" class="settings-input" placeholder="PLN" maxlength="6" onchange="saveCurSettings()"/>
+          <input type="text" id="cur2Symbol" class="settings-input" placeholder="zł" maxlength="4" onchange="saveCurSettings()" style="text-align:center"/>
         </div>
         <div class="settings-subgroup-label">Валюта 3</div>
         <div style="display:grid;grid-template-columns:1fr 70px;gap:5px">
-          <input type="text" id="cur3Name" class="settings-input" placeholder="BYN" maxlength="6" oninput="saveCurSettings()"/>
-          <input type="text" id="cur3Symbol" class="settings-input" placeholder="р" maxlength="4" oninput="saveCurSettings()" style="text-align:center"/>
+          <input type="text" id="cur3Name" class="settings-input" placeholder="BYN" maxlength="6" onchange="saveCurSettings()"/>
+          <input type="text" id="cur3Symbol" class="settings-input" placeholder="р" maxlength="4" onchange="saveCurSettings()" style="text-align:center"/>
         </div>
         <div id="curSaveStatus" style="font-size:10px;color:var(--green);min-height:13px;text-align:center;margin-top:5px"></div>
       </div>
@@ -2153,7 +2154,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
           <span style="color:var(--muted)">Последний бэкап:</span>
           <span id="backupLastDate" style="color:var(--text);font-weight:700;margin-left:5px">никогда</span>
         </div>
-        <div style="display:flex;gap:6px">
+        <div class="backup-actions" style="display:flex;gap:6px">
           <button class="btn btn-primary btn-sm" onclick="exportBackup()" style="flex:1"><svg class="i" aria-hidden="true"><use href="#i-drive"/></svg> Скачать бэкап</button>
           <button class="btn btn-ghost btn-sm" onclick="importBackup()" style="flex:1"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg> Восстановить</button>
         </div>
@@ -2231,18 +2232,18 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
   <div class="modal">
     <div class="modal-handle"></div>
     <div class="modal-title">Новая операция</div>
-    <div id="modalErr" class="alert alert-err" style="display:none"></div>
-    <div class="field-row" style="align-items:flex-end">
+    <div id="modalErr" role="alert" class="alert alert-err" style="display:none"></div>
+    <div class="field-row date-fields" style="align-items:flex-end">
       <div class="field" style="flex:1.6">
         <label>Дата <span class="req">*</span></label>
-        <div style="display:flex;gap:6px">
+        <div class="date-line" style="display:flex;gap:6px">
           <input type="date" id="opDate" style="flex:1"/>
-          <button type="button" class="date-today-btn" onclick="setOpDateToday()" title="Сегодня"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></button>
+          <button type="button" class="date-today-btn" aria-label="Сегодня, дата операции" onclick="setOpDateToday()" title="Сегодня"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></button>
         </div>
       </div>
       <div style="flex:1;margin-bottom:14px">
-        <label class="draft-toggle" id="opDraftToggle" onclick="toggleDraftCheckbox('op')">
-          <input type="checkbox" id="opDraft"/>
+        <label class="draft-toggle" id="opDraftToggle">
+          <input type="checkbox" id="opDraft" onchange="syncDraftToggleVisual('op')"/>
           <span class="draft-toggle-box">✓</span>
           <span class="draft-toggle-text">
             <span class="draft-toggle-title">Черновик</span>
@@ -2297,18 +2298,18 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
   <div class="modal">
     <div class="modal-handle"></div>
     <div class="modal-title">Редактировать операцию</div>
-    <div id="editOpErr" class="alert alert-err" style="display:none"></div>
-    <div class="field-row" style="align-items:flex-end">
+    <div id="editOpErr" role="alert" class="alert alert-err" style="display:none"></div>
+    <div class="field-row date-fields" style="align-items:flex-end">
       <div class="field" style="flex:1.6">
         <label>Дата <span class="req">*</span></label>
-        <div style="display:flex;gap:6px">
+        <div class="date-line" style="display:flex;gap:6px">
           <input type="date" id="editOpDate" style="flex:1"/>
-          <button type="button" class="date-today-btn" onclick="setEditOpDateToday()" title="Сегодня"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></button>
+          <button type="button" class="date-today-btn" aria-label="Сегодня, дата операции" onclick="setEditOpDateToday()" title="Сегодня"><svg class="i" aria-hidden="true"><use href="#i-calendar"/></svg></button>
         </div>
       </div>
       <div style="flex:1;margin-bottom:14px">
-        <label class="draft-toggle" id="editOpDraftToggle" onclick="toggleDraftCheckbox('editOp')">
-          <input type="checkbox" id="editOpDraft"/>
+        <label class="draft-toggle" id="editOpDraftToggle">
+          <input type="checkbox" id="editOpDraft" onchange="syncDraftToggleVisual('editOp')"/>
           <span class="draft-toggle-box">✓</span>
           <span class="draft-toggle-text">
             <span class="draft-toggle-title">Черновик</span>
@@ -2402,7 +2403,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut as fbSignOut, onAuthStateChanged, browserLocalPersistence, setPersistence }
   from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection,
-  getDocs, getDocFromServer, writeBatch, onSnapshot, serverTimestamp, query, orderBy }
+  runTransaction, getDocs, getDocFromServer, writeBatch, onSnapshot, serverTimestamp, query, orderBy }
   from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js';
 
 // ============================================
@@ -2525,6 +2526,40 @@ setPersistence(auth, browserLocalPersistence).catch(e => console.warn('Persisten
 let currentUser = null;
 let unsubscribeData = null;
 let _cloudSaveRun=null, _snapshotSequence=0;
+const cloudFields=['trips','cats','kadMode','kadPrefs','currencies'];
+function comparable(data){
+  return {trips:data?.trips||[],cats:data?.cats||DEFAULT_CATS,kadMode:data?.kadMode||'half',kadPrefs:data?.kadPrefs||null,currencies:data?.currencies||null};
+}
+function syncConflict(){
+  const err=new Error('Данные изменились на другом устройстве. Скачайте местную копию и обновите данные.');
+  err.conflict=true;throw err;
+}
+function reconcile(base,local,server){
+  const before=comparable(base),after=comparable(local),remote=comparable(server);
+  const choose=(a,b,c)=>sameData(b,c)||sameData(a,c)?b:sameData(a,b)?c:syncConflict();
+  const map=x=>new Map(x.trips.map(t=>[String(t.id),t]));
+  const A=map(before),B=map(after),C=map(remote);
+  const out={...local,trips:[]};
+  for(const key of new Set([...B.keys(),...C.keys()])){
+    const row=choose(A.get(key),B.get(key),C.get(key));
+    if(row)out.trips.push(row);
+  }
+  for(const k of cloudFields.slice(1))out[k]=choose(before[k],after[k],remote[k]);
+  if(!out.trips.some(t=>t.id===out.currentTripId))out.currentTripId=out.trips[0]?.id||null;
+  return out;
+}
+window.resolveSyncConflict=async()=>{
+  if(!window._conflict||!exportBackup(true))return;
+  if(!confirm('Проверьте, что местная копия скачана. Загрузить версию из облака? Несохранённые изменения останутся в файле.'))return;
+  try{
+    const revision=window._localRevision, uid=currentUser.uid, snap=await getDocFromServer(doc(db,'users',uid,'appdata','main'));
+    if(revision!==window._localRevision||currentUser?.uid!==uid||!snap.exists())throw Error('Нет данных');
+    const remote=snap.data();
+    localStorage.setItem('reys_test_v1:rtcache',JSON.stringify(remote));
+    writePendingStatuses(uid,{});
+    location.reload();
+  }catch(e){showToast('Не удалось обновить. Местные данные сохранены.','error');}
+};
 
 // Expose to global scope
 window._db = db;
@@ -2550,6 +2585,9 @@ window.signInWithGoogle = async () => {
 };
 
 window.signOut = async () => {
+  if(window._localDirty && !(await window._saveToCloud())){
+    showToast('Сначала дождитесь сохранения или скачайте копию и разрешите конфликт.','error');return;
+  }
   if(unsubscribeData) { unsubscribeData(); unsubscribeData = null; }
   if(_syncInterval) { clearInterval(_syncInterval); _syncInterval = null; }
   if(_statusWatchUnsub) { _statusWatchUnsub(); _statusWatchUnsub = null; }
@@ -2760,18 +2798,18 @@ function subscribeToData(uid) {
     }
 
     // A cached empty document is not proof of server-side deletion.
-    if(snap.metadata.fromCache && Object.keys(readPendingStatuses(uid)).length)return;
+    if(snap.metadata.fromCache)return;
     if (!snap.exists()) {
       if(snap.metadata.fromCache)return;
-      console.log('[SYNC] No remote doc, pushing local state');
-      if (window.state && (window.state.trips?.length || window.state.cats)) {
-        pushToFirestore();
-      }
-      setSyncStatus('ok');
+      window._initializing=false;
+      window._syncBase=null;
+      if(window.state?.trips?.length)save({force:true,immediate:true});
+      else setSyncStatus('ok');
       return;
     }
 
     const remote = snap.data();
+    window._syncBase=JSON.parse(JSON.stringify(remote));
     const remoteTime = remote.updatedAt?.seconds || 0;
     const localTime = window._lastSyncTime || 0;
 
@@ -2810,7 +2848,7 @@ function subscribeToData(uid) {
         currencies: mirrorData.currencies || newState.currencies
       });
       if (typeof state !== 'undefined') state = window.state;
-      await window._saveToCloud();
+      window._initializing=false;save({force:true,immediate:true});refreshSyncedView();
     });
     if (restored || stale()) return;
 
@@ -2827,27 +2865,16 @@ function subscribeToData(uid) {
 
     // Recover unacknowledged status changes on fresh server state, not the old cached document.
     const recovered = !snap.metadata.fromCache && replayPendingStatuses(uid,newState);
+    // The selected trip belongs to this screen, even when another device switches trips.
+    if(newState.trips.some(t=>t.id===window.state?.currentTripId))newState.currentTripId=window.state.currentTripId;
+    else if(!newState.trips.some(t=>t.id===newState.currentTripId))newState.currentTripId=newState.trips[0]?.id||null;
     window.state = newState;
     if (typeof state !== 'undefined') state = newState;
     window._lastSyncTime = remoteTime;
 
     try { localStorage.setItem('reys_test_v1:rtcache', JSON.stringify(window.state)); } catch(e){}
 
-    const active = document.activeElement;
-    const userIsTyping = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
-
-    if (userIsTyping) {
-      console.log('[SYNC] User is typing, skipping form reload');
-      if(recovered)save({force:true,immediate:true});else setSyncStatus('ok');
-      return;
-    }
-
-    window._initializing = true;
-    loadTripForm();
-    updateSelector();
-
-    if(document.getElementById('screen-summary').classList.contains('active')) renderSummary();
-    if(document.getElementById('screen-ops').classList.contains('active')) renderOps(currentFilter);
+    refreshSyncedView();
 
     // Snapshot пришёл — отменяем страховочный таймаут из initAppState
     if (window._initTimeout) { clearTimeout(window._initTimeout); window._initTimeout = null; }
@@ -2862,8 +2889,9 @@ function subscribeToData(uid) {
   });
 }
 
-window._markSyncPending=()=>setSyncStatus('syncing');
+window._markSyncPending=()=>setSyncStatus(window._conflict?'error':'syncing');
 window._saveToCloud = function() {
+  if(window._conflict)return Promise.resolve(false);
   const uid=currentUser?.uid;
   if(!uid || window._currentUser?.uid!==uid || !window.state?.trips)return Promise.resolve(false);
   if(_cloudSaveRun?.uid===uid)return _cloudSaveRun.promise;
@@ -2884,12 +2912,27 @@ window._saveToCloud = function() {
         }));
         setSyncStatus('syncing');
         if(window.updateSaveStatus)window.updateSaveStatus('saving');
-        await setDoc(doc(db,'users',uid,'appdata','main'),{...clean,updatedAt:serverTimestamp(),_device:navigator.userAgent.substring(0,50)});
+        const ref=doc(db,'users',uid,'appdata','main');
+        const base=window._syncBase;
+        const sent=await runTransaction(db,async tx=>{
+          const snap=await tx.get(ref);
+          if(!valid())throw Error('Сеанс завершён');
+          const remote=snap.exists()?snap.data():null;
+          const merged=reconcile(base,clean,remote);
+          tx.set(ref,{...merged,updatedAt:serverTimestamp(),_device:navigator.userAgent.substring(0,50)});
+          return merged;
+        });
         if(!valid())return false;
+        window._syncBase=sent;
+        if(!sameData(clean,sent)){
+          const combined=reconcile(clean,window.state,sent);
+          window.state=state=JSON.parse(JSON.stringify(combined));refreshSyncedView();
+        }
+        cacheLocal(rev!==(window._localRevision||0));
         acknowledgePendingStatuses(uid,pending,clean);
         window._lastSyncTime=Math.floor(Date.now()/1000);
         window._lastSaveTime=Date.now();
-        saveMirror(clean);
+        saveMirror(sent);
         if(rev===(window._localRevision||0)){
           window._localDirty=false;
           if(window._retryTimer){clearTimeout(window._retryTimer);window._retryTimer=null;}
@@ -2908,6 +2951,11 @@ window._saveToCloud = function() {
       setSyncStatus('error');
       if(window.updateSaveStatus)window.updateSaveStatus('error');
       if(window.showToast)window.showToast('Ошибка сохранения: '+e.message,'error');
+      if(e.conflict){
+        window._conflict=true;
+        document.getElementById('resolveConflict').hidden=false;
+        return false;
+      }
       if(window._retryTimer)clearTimeout(window._retryTimer);
       window._retryTimer=setTimeout(()=>{
         window._retryTimer=null;
@@ -3419,8 +3467,8 @@ function calcSummaryForTripWithCtx(tripObj, ctx){
   const expenses=ops.filter(o=>o.type==='расходы').reduce((s,o)=>s+(o.eur||0),0);
   const advance=ops.filter(o=>o.type==='аванс').reduce((s,o)=>s+(o.eur||0),0);
   const bonus=ops.filter(o=>o.type==='премия').reduce((s,o)=>s+(o.eur||0),0);
-  const r=v=>t.status==='closed'?v:Math.round(v*100)/100;
-  const total=r(debt)+r(stavka)+r(bonus)+r(expenses)-r(advance);
+  const total=netPay(t,debt,stavka,bonus,expenses,advance);
+
   return{dEx,dDisp,debt,stavka,stavkaLabel,stavkaFormula,expenses,advance,bonus,total,kadMode:t.kadMode||driverKadMode};
 }
 window.calcSummaryForTripWithCtx = calcSummaryForTripWithCtx;
@@ -3782,10 +3830,12 @@ function importBackup() {
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(ev.target.result);
+        if(parsed?._meta?.version!=null&&parsed._meta.version!==1){showToast('Неизвестная версия копии','error');return;}
         const data = parsed.state || parsed.data || parsed;
         if (!data || typeof data !== 'object') {
           showToast('Файл повреждён', 'error'); return;
         }
+        if(!validBackup(data)){showToast('Не удалось проверить рейсы и операции. Данные не изменены.','error');return;}
         const trips = data.trips || [];
         const fCount = Array.isArray(trips) ? trips.length : 0;
         let opsCount = 0;
@@ -3823,8 +3873,41 @@ function importBackup() {
 }
 window.importBackup = importBackup;
 
+function validBackup(data){
+  if(!data||!Array.isArray(data.trips)||(!data.trips.length&&!data.cats))return false;
+  const ids=new Set(),types=['расходы','аванс','премия'];
+  const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  if(data.cats&&(!obj(data.cats)||!types.every(k=>Array.isArray(data.cats[k])&&data.cats[k].every(v=>typeof v==='string'))||
+    Object.keys(data.cats).some(k=>!types.includes(k))))return false;
+  if(data.currencies&&!validCurrencies(data.currencies.cur2?.name,data.currencies.cur3?.name))return false;
+  if(data.kadPrefs&&!obj(data.kadPrefs))return false;
+  for(const x of data.trips){
+    if(!obj(x)||!obj(x.trip)||!Array.isArray(x.ops)||!x.id||!/^[a-z0-9_-]+$/i.test(String(x.id))||ids.has(String(x.id)))return false;
+    ids.add(String(x.id));
+    const t=x.trip,seen=new Set();
+    if(t.fixedCurrencies&&!validCurrencies(t.fixedCurrencies.cur2?.name,t.fixedCurrencies.cur3?.name))return false;
+    if(['rateEURPLN','rateEURBYN','dailyRate','stavkaEUR'].some(k=>t[k]!==''&&t[k]!=null&&(!Number.isFinite(Number(String(t[k]).replace(',','.')))||parseNum(t[k])<0)))return false;
+    if(!['active','ready','closed'].includes(t.status||'active')||!['stavka','kadencia'].includes(t.payType||'stavka'))return false;
+    if(['tripName','tripNote','dateStart','dateEnd','timeStart','timeEnd'].some(k=>t[k]!=null&&typeof t[k]!=='string'))return false;
+    if([t.dateStart,t.dateEnd].some(v=>v&&!/^\d{4}-\d\d-\d\d$/.test(v)))return false;
+    if([t.timeStart,t.timeEnd].some(v=>v&&!/^\d\d:\d\d$/.test(v)))return false;
+    for(const o of x.ops){
+      if(!obj(o)||o.eur<0||!Number.isSafeInteger(Number(o.id))||!/^\d+$/.test(String(o.id))||seen.has(Number(o.id))||
+        !types.includes(o.type)||typeof o.cat!=='string'||typeof o.cur!=='string'||typeof o.date!=='string'||
+        !/^\d{4}-\d\d-\d\d$/.test(o.date)||!Number.isFinite(o.eur)||!validRate(o.sum)||(o.note!=null&&typeof o.note!=='string'))return false;
+      seen.add(Number(o.id));
+    }
+  }
+  return !data.currentTripId||data.trips.some(x=>x.id===data.currentTripId);
+}
 function applyImport(data, mode) {
   try {
+    if(!validBackup(data)||!['replace','merge'].includes(mode)){showToast('Копия не прошла проверку. Данные не изменены.','error');return false;}
+    if(mode==='replace'&&state.trips.length){
+      if(!exportBackup(true)){showToast('Не удалось сделать копию. Замена отменена.','error');return false;}
+      if(!confirm('Сначала проверьте, что резервная копия скачана. Продолжить замену?'))return false;
+    }
+    data=JSON.parse(JSON.stringify(data));
     if (mode === 'replace') {
       window.state = {
         trips: data.trips || [],
@@ -3863,6 +3946,8 @@ function applyImport(data, mode) {
     });
     if (!window.state.cats.аванс) window.state.cats.аванс = [...DEFAULT_CATS.аванс];
 
+    if(!window.state.currentTripId)window.state.currentTripId=window.state.trips[0]?.id||null;
+    tripDirty={trip:null,ids:new Set()};
     state = window.state;
     save();
     loadTripForm();
@@ -3955,11 +4040,36 @@ var state = { trips:[], cats:JSON.parse(JSON.stringify(DEFAULT_CATS)), currentTr
 window.state = state;
 window._localDirty = false;
 
+function sameData(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length&&keys.every(k=>Object.prototype.hasOwnProperty.call(b,k)&&sameData(a[k],b[k]));
+}
+function cacheLocal(pending){
+  try{
+    localStorage.setItem('reys_test_v1:rtcache',JSON.stringify({...state,...(pending?{_queued:true,_base:window._syncBase||null}:{})}));
+  }catch(e){if(pending)showToast('Недостаточно места для местной копии. Не закрывайте до синхронизации.','error');}
+}
+function refreshSyncedView(){
+  window._initializing=false;
+  if(tripDirty.trip&&tripDirty.trip!==ct()?.id)tripDirty={trip:null,ids:new Set()};
+  loadTripForm();updateSelector();
+  const visible=id=>document.getElementById('screen-'+id).classList.contains('active');
+  if(visible('summary'))renderSummary();
+  if(visible('ops'))renderOps(currentFilter);
+  if(visible('trips'))renderTripsScreen();
+  if(visible('settings')&&!document.activeElement?.matches?.('input,textarea,select'))renderSettings();
+  if(!ct()&&!visible('settings'))showScreen('trips');
+}
 function loadFromCache() {
+  window._queued=false;window._syncBase=null;
   try {
     const cached = localStorage.getItem('reys_test_v1:rtcache');
     if (cached) {
       const parsed = JSON.parse(cached);
+      window._queued=!!parsed._queued;
+      window._syncBase=parsed._queued?parsed._base:parsed;
       window.state = {
         trips: parsed.trips || [],
         cats: parsed.cats || JSON.parse(JSON.stringify(DEFAULT_CATS)),
@@ -3995,7 +4105,7 @@ async function initAppState() {
     const s = [...state.trips].sort((a,b)=>(b.lastEdit||0)-(a.lastEdit||0));
     state.currentTripId = s[0].id;
   }
-  window._localDirty = false;
+  window._localDirty = !!window._queued;
   window._initializing = true;
   loadTripForm();
   updateSelector();
@@ -4018,6 +4128,7 @@ async function initAppState() {
     return (ratesOk && payOk) ? 'ops' : 'trip';
   })();
   showScreen(startScreen);
+  if(window._queued)save({force:true,immediate:true});
 
   // Страховочный таймаут на случай если onSnapshot долго не приходит
   // (например, нет сети — но кэш уже подхвачен, можно разрешить редактирование)
@@ -4068,6 +4179,7 @@ function replayPendingStatuses(uid,newState){
     if(remote===p.status && (p.status==='active'||!t.trip.liveOn)){delete entries[id];continue;}
     if(remote!==p.previous && remote!==p.status && (t.lastEdit||0)>p.at){delete entries[id];conflict=true;continue;}
     t.trip.status=p.status;
+    if(p.status==='closed')t.trip.roundGroups=true;
     t.lastEdit=Math.max(t.lastEdit||0,p.at);
     if(p.status!=='active')t.trip.liveOn=false;
     changed=true;
@@ -4078,13 +4190,11 @@ function replayPendingStatuses(uid,newState){
 }
 window._localRevision=0;
 function save({force=false,immediate=false}={}) {
-  if(window._initializing && !force) {
-    console.log('[SAVE] Ignored during init');
-    return;
-  }
+  window._initializing=false;
+
   window._localRevision=(window._localRevision||0)+1;
   window._localDirty=true;
-  try { localStorage.setItem('reys_test_v1:rtcache', JSON.stringify(window.state)); } catch(e){}
+  cacheLocal(true);
   if(window._markSyncPending)window._markSyncPending();
   if(window.updateSaveStatus)window.updateSaveStatus('dirty');
   if(window._saveTimer){clearTimeout(window._saveTimer);window._saveTimer=null;}
@@ -4099,6 +4209,12 @@ function ct() { return state.trips.find(t=>t.id===state.currentTripId)||null; }
 function genId() { return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 
 // Универсальный парсер чисел: принимает "1,5" "1.5" "1 234,56" — всё корректно
+function validRate(v){const n=parseNum(v);return Number.isFinite(n)&&n>0&&/^\d*([.,]\d*)?$/.test(String(v).trim());}
+function cashRound(n){return Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON*Math.abs(n))*100)/100;}
+function netPay(t,debt,base,bonus,expenses,advance){
+  if(t.status==='closed'&&!t.roundGroups)return Math.round((debt+base+bonus+expenses-advance)*100)/100;
+  return cashRound(cashRound(debt)+cashRound(base)+cashRound(bonus)+cashRound(expenses)-cashRound(advance));
+}
 function parseNum(v){
   if(v===null||v===undefined||v==='')return 0;
   if(typeof v==='number')return isNaN(v)?0:v;
@@ -4110,14 +4226,14 @@ window.parseNum=parseNum;
 
 function toEUR(sum,cur) {
   const trip=ct();
-  const rPLN=trip?(parseNum(trip.trip.rateEURPLN)||4.25):4.25;
-  const rBYN=trip?(parseNum(trip.trip.rateEURBYN)||3.20):3.20;
-  const c=getCurs();
-  if(cur===c.cur2.name||cur==='PLN')return parseNum(sum)/rPLN;
-  if(cur===c.cur3.name||cur==='BYN')return parseNum(sum)/rBYN;
-  return parseNum(sum);
+  if(cur==='EUR')return parseNum(sum);
+  const c=tripCurrencies();
+  const slot=cur==='PLN'||cur===c.cur2.name?'rateEURPLN':cur==='BYN'||cur===c.cur3.name?'rateEURBYN':null;
+  const rate=slot&&trip?.trip[slot];
+  return validRate(rate)?parseNum(sum)/parseNum(rate):NaN;
+
 }
-function fmt(n){return(Math.round(n*100)/100).toFixed(2);}
+function fmt(n){return Number.isFinite(Number(n))?cashRound(Number(n)).toFixed(2):'—';}
 function calcHours(d1,t1,d2,t2){if(!d1||!d2)return 0;const s=new Date(d1+'T'+(t1||'00:00')),e=new Date(d2+'T'+(t2||'00:00'));const ms=e-s;if(ms<=0)return 0;return Math.ceil(ms/3600000);}
 function calcMinutesTotal(d1,t1,d2,t2){if(!d1||!d2)return 0;const s=new Date(d1+'T'+(t1||'00:00')),e=new Date(d2+'T'+(t2||'00:00'));const ms=e-s;if(ms<=0)return 0;return Math.floor(ms/60000);}
 function calcDaysExact(d1,t1,d2,t2){return calcHours(d1,t1,d2,t2)/24;}
@@ -4199,6 +4315,7 @@ function kadFormFields(trip){
 let _kadSheetNew=false;
 function openKadSheet(isNew){
   if(!ct())return;_kadSheetNew=!!isNew;renderKadSheet();
+  kadContext=tripContext();
   document.getElementById("toastEl").classList.remove("show");
   document.getElementById('kadSheet').classList.add('open');
 }
@@ -4224,7 +4341,7 @@ function renderKadSheet(){
 function applyTripKad(patch,after){
   const trip=ct();if(!trip)return;
   if(isTripLocked()){showToast('Рейс закрыт. Расчёт зафиксирован.','error');return;}
-  const go=()=>{Object.assign(trip.trip,patch);trip.lastEdit=Date.now();save();updateKadFormula();updateSelector();if(after)after();};
+  const go=()=>{if(!checkContext(kadContext))return;Object.assign(ct().trip,patch);kadContext=tripContext();ct().lastEdit=Date.now();save();updateKadFormula();updateSelector();if(after)after();};
   if(isTripReady())showReadyEditWarnDialog(go,'Рейс со статусом <b>«К сдаче»</b>. Изменение расчёта изменит итоговую сумму. Применить?',renderKadSheet);
   else go();
 }
@@ -4414,8 +4531,8 @@ function recalcOpsEur(){
   let changed=false;
   trip.ops.forEach(op=>{
     if(op.cur!=='EUR'){
-      const newEur=toEUR(op.sum,op.cur);
-      if(Math.abs(newEur-(op.eur||0))>0.0001){op.eur=newEur;changed=true;}
+      const newEur=toEUR(op.sum,opCurrency(op));
+      if(Number.isFinite(newEur)&&Math.abs(newEur-(op.eur||0))>0.0001){op.eur=newEur;changed=true;}
     }
   });
   if(changed){
@@ -4471,6 +4588,7 @@ function switchToTrip(id){
   showScreen('trip'); // переходим на экран рейса
 }
 function deleteCurrentTrip(){
+  if(isTripLocked())return;
   const trip=ct();if(!trip)return;
   if(!confirm(`Удалить рейс «${trip.trip.tripName||'без названия'}»?`))return;
   state.trips=state.trips.filter(t=>t.id!==state.currentTripId);
@@ -4479,6 +4597,7 @@ function deleteCurrentTrip(){
 }
 function deleteTripById(id){
   const t=state.trips.find(x=>x.id===id);
+  if(!t||t.trip.status==='closed')return;
   if(!confirm(`Удалить рейс «${t?(t.trip.tripName||'без названия'):''}»?`))return;
   state.trips=state.trips.filter(x=>x.id!==id);
   if(state.currentTripId===id)state.currentTripId=state.trips.length?[...state.trips].sort((a,b)=>(b.lastEdit||0)-(a.lastEdit||0))[0].id:null;
@@ -4734,7 +4853,43 @@ function renderTripsListFiltered(){
 function statusBadgeHTML(status){const s=STATUS_MAP[status||'active'];return`<span class="status-badge ${s.cls}">${s.label}</span>`;}
 
 // ===== TRIP FORM =====
-function setPayType(type,renderOnly=false){
+function tripContext(){
+  const x=ct();return x&&{id:x.id,status:x.trip.status||'active',trip:JSON.parse(JSON.stringify(x.trip)),ops:JSON.parse(JSON.stringify(x.ops)),currencies:JSON.parse(JSON.stringify(tripCurrencies()))};
+}
+function stillCurrent(ctx){
+  const x=ct();return !!(ctx&&x&&ctx.id===x.id&&ctx.status===(x.trip.status||'active')&&sameData(ctx.trip,x.trip)&&sameData(ctx.ops,x.ops)&&sameData(ctx.currencies,tripCurrencies()));
+}
+function checkContext(ctx,err){
+  if(stillCurrent(ctx)&&!isTripLocked())return true;
+  const msg='Рейс изменён или закрыт. Данные не записаны. Проверьте рейс и откройте форму заново.';
+  if(err){err.textContent=msg;err.style.display='';err.scrollIntoView?.({block:'nearest'});}
+  showToast(msg,'error');return false;
+}
+function editableOps(){return !!ct()&&!isTripLocked()&&(isTripReady()||_opsEditorOn);}
+function finishProblem(x){
+  const t=x.trip;
+  if(!t.tripName?.trim())return 'Укажите название рейса';
+  if(!t.dateStart||!t.dateEnd)return 'Укажите даты начала и конца рейса';
+  if(t.payType==='kadencia'&&(!t.timeStart||!t.timeEnd))return 'Укажите время начала и конца каденции';
+  if(t.dateEnd<t.dateStart||(t.dateStart===t.dateEnd&&t.timeStart&&t.timeEnd&&t.timeEnd<t.timeStart))return 'Конец рейса раньше начала';
+  if(!validRate(t.rateEURPLN)||!validRate(t.rateEURBYN))return 'Проверьте оба курса валют';
+  if(!validRate(t.payType==='kadencia'?t.dailyRate:t.stavkaEUR))return 'Заполните сумму оплаты';
+  return '';
+}
+let addContext=null,actionContext=null,editContext=null,kadContext=null;
+
+function setPayType(type,renderOnly=false,confirmed=false){
+  if(!renderOnly){
+    if(!ct()||isTripLocked()||ct().trip.payType===type)return;
+    if(isTripReady()&&!confirmed){
+      const ctx=tripContext(),x=ct(),next={...x,trip:{...x.trip,payType:type}};
+      const target=type==='kadencia'?'Каденция':'Ставка за рейс';
+      const total=finishProblem(next)?'нужно уточнить данные':fmt(calcSummaryFor(next).total)+' EUR';
+      showReadyEditWarnDialog(()=>{if(checkContext(ctx))setPayType(type,false,true);},
+        'Рейс «К сдаче». Перейти на «'+target+'»?<br>На руки: '+fmt(calcSummary().total)+' EUR → <b>'+total+'</b>');
+      return;
+    }
+  }
   const trip=ct();if(trip&&!renderOnly){trip.trip.payType=type;trip.lastEdit=Date.now();save();}
   document.getElementById('payTypeStavka').classList.toggle('active',type==='stavka');
   document.getElementById('payTypeKad').classList.toggle('active',type==='kadencia');
@@ -4755,6 +4910,7 @@ function setPayType(type,renderOnly=false){
   if(window.updateLiveBtn)updateLiveBtn();
 }
 function loadTripForm(){
+  if(!document.getElementById("modalOverlay").classList.contains("open")&&!document.getElementById("opEditModal").classList.contains("open"))updateCurDropdowns();
   stampKad();
   const trip=ct();if(!trip){updateSelector();updateOpsNavLock();applyLockState();return;}
   const t=trip.trip;loadStatus();
@@ -4895,7 +5051,7 @@ function updateLiveBadge(){
       else if(o.type==='премия')bonuses+=e;
     });
     const debt=closedDebt(trip.trip);
-    const net=debt+sum+bonuses+expenses-advances;
+    const net=netPay(trip.trip,debt,sum,bonuses,expenses,advances);
     valEl.textContent=fmt(net)+' EUR';
   } else {
     valEl.textContent=fmt(sum)+' EUR';
@@ -4904,6 +5060,7 @@ function updateLiveBadge(){
 }
 
 function startLiveMode(){
+  if(isTripLocked()||isTripReady())return;
   const sum=calcLiveKadSum();
   if(sum===null){showToast('Включите каденцию и укажите суточные','error');return;}
   _liveMode=true;
@@ -4981,7 +5138,19 @@ function setStatus(val){
   const trip=ct();if(!trip||!STATUS_MAP[val])return;
   const id=trip.id, currentStatus=trip.trip.status||'active';
   if(val===currentStatus){renderStatusBtns(val);return;}
+  const context=tripContext();
+  if(val!=='active'&&currentStatus!=='closed'){
+    const problem=finishProblem(trip);
+    if(problem){showToast(problem,'error');return;}
+    const drafts=trip.ops.filter(o=>o.draft).length;
+    if(val==='closed'||drafts){
+      const text=[val==='closed'?(currentStatus==='active'?'Закрыть рейс без этапа «К сдаче»?':'Закрыть рейс?'):'Передать рейс к сдаче?',
+        drafts?'Черновиков в расчёте: '+drafts+'. Проверьте суммы.':'','На руки: '+fmt(val==='closed'?calcSummaryFor({...trip,trip:{...trip.trip,status:'closed',roundGroups:true}}).total:calcSummary().total)+' EUR'].filter(Boolean).join('\n');
+      if(!confirm(text))return;
+    }
+  }
   const apply=()=>{
+    if(!stillCurrent(context)){showToast('Рейс обновился. Проверьте итог и выберите статус ещё раз.','error');return;}
     // Firestore may replace state while the confirmation dialogue is open.
     // Re-resolve the exact trip; never edit a detached object or a different trip.
     const target=state.trips.find(t=>t.id===id);
@@ -4990,13 +5159,24 @@ function setStatus(val){
     if(previous===val){renderStatusBtns(val);return;}
     if(previous!==currentStatus){showToast('Статус рейса изменился. Повторите выбор.','error');return;}
     _readyFieldsSnapshot=null;
+    if(val==='active'&&target.trip.fixedCurrencies){
+      const old=target.trip.fixedCurrencies,now=getCurs();
+      for(const o of target.ops){
+        if(o.cur==='EUR')continue;
+        if(!o.slot)o.slot=o.cur===old.cur2.name?2:o.cur===old.cur3.name?3:0;
+        if(o.slot===2)o.cur=now.cur2.name;else if(o.slot===3)o.cur=now.cur3.name;
+      }
+    }
+    if(val!=='active'&&!target.trip.fixedCurrencies)target.trip.fixedCurrencies=JSON.parse(JSON.stringify(getCurs()));
+    if(val==='active')delete target.trip.fixedCurrencies;
     target.trip.status=val;
+    if(val==='closed')target.trip.roundGroups=true;
     target.lastEdit=Date.now();
     if(val!=='active')target.trip.liveOn=false;
     recordPendingStatus(target,previous);
     // Persist now, even if this tap follows an initial snapshot or the user immediately leaves.
     save({force:true,immediate:true});
-    updateSelector();renderStatusBtns(val);applyLockState();updateLiveBtn();refreshTripsModalIfOpen();
+    updateCurDropdowns();updateSelector();renderStatusBtns(val);applyLockState();updateLiveBtn();refreshTripsModalIfOpen();
     if(document.getElementById('screen-summary').classList.contains('active'))renderSummary();
     if(document.getElementById('screen-ops').classList.contains('active'))renderOps(currentFilter);
     showToast('Статус: «'+STATUS_MAP[val].label+'»','success');
@@ -5019,6 +5199,7 @@ function applyLockState(){
     document.body.classList.remove('trip-locked');
   }
   // Тумблер «Редактор» виден только при статусе active. При смене статуса/рейса —
+  document.querySelectorAll('#screen-trip input,#screen-trip textarea,#screen-trip select,#screen-trip .date-today-btn,#screen-trip .btn-danger,#btnManualSave,#screen-trip .pay-btn').forEach(el=>{el.disabled=status==='closed';});
   // тумблер сбрасывается в OFF (защита от случайных правок).
   updateOpsEditorVisibility(status);
 }
@@ -5047,25 +5228,20 @@ function updateOpsEditorVisibility(status){
   // пока пользователь работает в редакторе — ломая UX.
   const trip=ct();
   const ctx = trip ? `${trip.id}|${status}` : `none|${status}`;
-  if(_opsEditorLastContext !== null && _opsEditorLastContext !== ctx){
-    // Контекст сменился (новый рейс или новый статус) — сбрасываем
-    setOpsEditorState(false);
-  } else if (!showBar) {
-    // Если бар не должен показываться — гарантируем что редактор выключен
-    if(_opsEditorOn) setOpsEditorState(false);
-  }
+  setOpsEditorState(showBar&&_opsEditorLastContext===ctx&&_opsEditorOn);
+
   _opsEditorLastContext = ctx;
 }
 
 // Устанавливает состояние редактора. Не пересохраняет в Firestore (это сессионный флаг, не данные рейса).
 function setOpsEditorState(on){
-  _opsEditorOn = !!on;
+  _opsEditorOn = !!on&&!isTripLocked()&&!isTripReady();
   // Синхронизируем чекбокс
   const toggle = document.getElementById('opsEditorToggle');
   if(toggle) toggle.checked = _opsEditorOn;
   // Применяем CSS-классы
   document.body.classList.toggle('ops-editor-on', _opsEditorOn);
-  document.body.classList.toggle('ops-readonly', !_opsEditorOn);
+  document.body.classList.toggle('ops-readonly', !_opsEditorOn&&!isTripReady()&&!isTripLocked());
   // Обновляем текст бара
   const textEl = document.getElementById('opsEditorText');
   const iconEl = document.querySelector('.ops-editor-icon');
@@ -5206,16 +5382,17 @@ function showKadenciaConfirmDialog(onAccept){
     modal.classList.remove('open');
   };
 }
-function renderStatusBtns(val){document.querySelectorAll('.status-btn').forEach(b=>{b.classList.toggle('active',b.dataset.status===val);});}
+function renderStatusBtns(val){document.querySelectorAll('.status-btn').forEach(b=>{b.classList.toggle('active',b.dataset.status===val);b.setAttribute('aria-pressed',String(b.dataset.status===val));});}
 function loadStatus(){const trip=ct();const val=(trip&&trip.trip.status)||'active';renderStatusBtns(val);}
 
 let autosaveTimer=null;
 function autoSaveTrip(){
+  if(isTripLocked())return;
   const trip=ct();if(!trip)return;
   const prevPLN=trip.trip.rateEURPLN;
   const prevBYN=trip.trip.rateEURBYN;
   trip.trip={...trip.trip,
-    tripName:document.getElementById('tripName').value.trim()||trip.trip.tripName,
+    tripName:document.getElementById('tripName').value.trim()||trip.trip.tripName||'',
     status:trip.trip.status||'active',
     dateStart:document.getElementById('dateStart').value,
     timeStart:document.getElementById('timeStart').value,
@@ -5245,7 +5422,7 @@ const FIELD_LABELS={tripName:'Название рейса',dateStart:'Дата �
 const isIOSDevice=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 function markTripDirty(id){
   const trip=ct();if(!trip)return;
-  if(tripDirty.trip!==trip.id)tripDirty={trip:trip.id,ids:new Set()};
+  if(tripDirty.trip!==trip.id)tripDirty={trip:trip.id,context:tripContext(),ids:new Set()};
   tripDirty.ids.add(id);
   const st=document.getElementById('autosaveStatus');
   if(st){st.textContent='Изменения ещё не сохранены';st.style.color='var(--muted)';}
@@ -5262,7 +5439,14 @@ function commitTripForm(then){
   if(tripDirty.ids.has('tripName')&&!val('tripName').trim())document.getElementById('tripName').value=old('tripName');
   const changed=[...tripDirty.ids].filter(id=>val(id)!==old(id));
   if(!changed.length){done();next();return;}
-  if(isTripLocked()){done();loadTripForm();next();return;}
+  const abort=msg=>{done();loadTripForm();showToast(msg,'error');};
+  if(isTripLocked()||!stillCurrent(tripDirty.context)){abort('Рейс изменён. Проверьте актуальные данные.');return;}
+  if(changed.some(id=>['rateEURPLN','rateEURBYN'].includes(id)&&!validRate(val(id)))){
+    abort('Нужен положительный курс. Прежнее значение сохранено.');return;
+  }
+  if(changed.some(id=>id.startsWith('date')||id.startsWith('time'))&&isEndBeforeStart()){
+    abort('Конец рейса раньше начала. Сначала уточните период.');return;
+  }
   // В «К сдаче» подтверждаем любое изменение, в «В работе» только замену уже заполненного
   const ask=isTripReady()?changed:changed.filter(id=>old(id)!=='');
   const save=()=>{done();autoSaveTrip();updateDays();if(isEndBeforeStart()&&changed.some(id=>/^(date|time)/.test(id)))showToast('Конец рейса раньше начала. Проверьте даты.','error');};
@@ -5272,13 +5456,19 @@ function commitTripForm(then){
   const text=(isTripReady()?'Рейс имеет статус <b>«К сдаче»</b>.<br>':'')+ask.map(id=>`${FIELD_LABELS[id]}: ${show(id,old(id))} → <b>${show(id,val(id))}</b>`).join('<br>');
   _commitWaiting=[next];
   const finish=()=>{const q=_commitWaiting||[];_commitWaiting=null;q.forEach(f=>f());};
-  showReadyEditWarnDialog(()=>{save();finish();},text,()=>{
-    ask.forEach(id=>{document.getElementById(id).value=old(id);});
-    if(changed.length>ask.length)save();else{done();updateDays();}
+  showReadyEditWarnDialog(()=>{
+    if(!stillCurrent(tripDirty.context)||isTripLocked()){
+      _commitWaiting=null;abort('Рейс изменён. Повторите ввод.');return;
+    }
+    save();finish();
+  },text,()=>{
+    done();loadTripForm();updateDays();
+
+
     updateKadFormula();updateOpsNavLock();
     const st=document.getElementById('autosaveStatus');
     if(st){st.textContent='↩ Изменения отменены';st.style.color='var(--muted)';}
-    finish();
+    _commitWaiting=null;
   });
 }
 function isEndBeforeStart(){
@@ -5302,7 +5492,7 @@ function bindTripFields(sideEffects){
     el.addEventListener('blur',()=>{clearTimeout(_commitTimer);_commitTimer=setTimeout(commitTripForm,0);});
   });
   // Сначала завершаем начатое изменение, потом выполняем действие
-  ['setStatus','switchToTrip','createNewTrip','showScreen'].forEach(name=>{
+  ['setStatus','switchToTrip','createNewTrip','showScreen','openKadSheet','deleteCurrentTrip'].forEach(name=>{
     const orig=window[name];
     window[name]=(...args)=>commitTripForm(()=>orig(...args));
   });
@@ -5314,7 +5504,7 @@ function bindTripFields(sideEffects){
 
 // ===== MODALS =====
 function openModal(id){document.getElementById(id).classList.add('open');}
-function closeModal(id){document.getElementById(id).classList.remove('open');}
+function closeModal(id){if(id==='modalOverlay')addContext=null;if(id==='opEditModal')editContext=null;document.getElementById(id).classList.remove('open');}
 
 // ===== OPS =====
 // Возвращает СЕГОДНЯШНЮЮ дату пользователя в формате YYYY-MM-DD по ЛОКАЛЬНОМУ времени.
@@ -5369,12 +5559,16 @@ function openAddOp(skipReadyCheck){
   }
   // Если рейс «К сдаче» — предупреждение каждый раз (кроме случая когда уже подтверждено)
   if(isTripReady() && !skipReadyCheck){
+    const ctx=tripContext();
     showReadyEditWarnDialog(()=>{
+      if(!checkContext(ctx))return;
       openAddOp(true); // повторный вызов с флагом, что подтверждение уже получено
     },`Вы добавляете операцию к рейсу со статусом <b>«К сдаче»</b>. Это изменит итоговую сумму. Применить изменение?`);
     return;
   }
   // ВАЖНО: дата НЕ заполняется автоматически — пользователь сам выбирает или жмёт кнопку «сегодня»
+  updateCurDropdowns();
+  addContext=tripContext();
   document.getElementById('opDate').value='';
   document.getElementById('opType').value='';
   document.getElementById('opCat').innerHTML='<option value="">— сначала тип —</option>';
@@ -5407,16 +5601,19 @@ function saveOp(){
   const cat=document.getElementById('opCat').value,note=document.getElementById('opNote').value.trim();
   const sum=parseNum(document.getElementById('opSum').value),cur=document.getElementById('opCur').value;
   const draft=document.getElementById('opDraft').checked;
-  if(!date){err.textContent='Укажите дату';err.style.display='';return;}
-  if(!type){err.textContent='Выберите тип';err.style.display='';return;}
-  if(!cat){err.textContent='Выберите категорию';err.style.display='';return;}
-  if(cat==='Иное'&&!note){err.textContent='Для «Иное» обязательно примечание';err.style.display='';return;}
-  if(!sum||sum<=0){err.textContent='Введите сумму больше 0';err.style.display='';return;}
-  if(!cur){err.textContent='Выберите валюту';err.style.display='';return;}
-  if(isTripLocked()){err.textContent='🔒 Рейс закрыт. Сохранение недоступно.';err.style.display='';return;}
+  if(!date){err.textContent='Укажите дату';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!type){err.textContent='Выберите тип';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!cat){err.textContent='Выберите категорию';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(cat==='Иное'&&!note){err.textContent='Для «Иное» обязательно примечание';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!Number.isFinite(sum)||sum<0.01||Math.abs(cashRound(sum)-sum)>1e-8){err.textContent='Введите сумму от 0,01 с точностью до двух знаков';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!cur){err.textContent='Выберите валюту';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!checkContext(addContext,err))return;
+  if(!Number.isFinite(toEUR(sum,cur))||toEUR(sum,cur)<=0){err.textContent='Проверьте курс валюты';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(isTripLocked()){err.textContent='🔒 Рейс закрыт. Сохранение недоступно.';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
   const trip=ct();
   // Добавляем в конец массива — операции идут по порядку добавления
-  trip.ops.push({id:Date.now(),date,type,cat,note,sum,cur,eur:toEUR(sum,cur),draft:draft||false});
+  trip.ops.push({id:Math.max(Date.now(),trip.ops.reduce((n,o)=>Math.max(n,Number(o.id)||0),0)+1),date,type,cat,note,sum,cur,slot:cur==='EUR'?1:cur===tripCurrencies().cur2.name?2:3,eur:toEUR(sum,cur),draft:draft||false});
+  addContext=null;
   trip.lastEdit=Date.now();save();closeModal('modalOverlay');renderOps(currentFilter);
 }
 let currentFilter='all';
@@ -5442,7 +5639,7 @@ function renderOps(filter){
     const sign=op.type==='расходы'?'−':'+';
     const dateStr=fmtDate(op.date);
     const eurStr=op.cur!=='EUR'?`≈ ${fmt(op.eur)} EUR`:'';
-    const noteStr=op.note?`📝 ${op.note}`:'';
+    const noteStr=op.note?`📝 ${pdfEsc(op.note)}`:'';
     // Тип-метка короткая для подписи под номером
     const typeShort=op.type==='расходы'?'РАСХОДЫ':op.type==='аванс'?'АВАНС':'ПРЕМИЯ';
     // Метаданные снизу: дата + EUR + примечание
@@ -5458,12 +5655,12 @@ function renderOps(filter){
         <div class="op-row-stripe-label">${typeShort}</div>
       </div>
       <div class="op-cell-info">
-        <div class="op-cell-cat">${draftIcon}${op.cat}</div>
+        <div class="op-cell-cat">${draftIcon}${pdfEsc(op.cat)}</div>
         <div class="op-cell-meta">${metaHtml}</div>
       </div>
       <div class="op-cell-sum ${op.type}">
         <span class="op-cell-sum-val">${sign}${fmt(op.sum)}</span>
-        <span class="op-cell-sum-cur">${op.cur}</span>
+        <span class="op-cell-sum-cur">${pdfEsc(op.cur)}</span>
       </div>
       <span class="op-row-drag" title="Перетащить" onclick="event.stopPropagation()">⋮⋮</span>
       <span class="op-row-chev" aria-hidden="true">›</span>
@@ -5557,15 +5754,16 @@ function reorderOps(srcId,tgtId){
     showToast('Рейс закрыт. Изменение порядка недоступно.','error');
     return;
   }
+  if(!editableOps())return;const ctx=tripContext();
   const trip=ct();if(!trip)return;
   const doReorder=()=>{
-    const ops=trip.ops;
+    if(!checkContext(ctx)||!editableOps())return;const ops=ct().ops;
     const sIdx=ops.findIndex(o=>o.id===srcId);
     const tIdx=ops.findIndex(o=>o.id===tgtId);
     if(sIdx===-1||tIdx===-1)return;
     const [moved]=ops.splice(sIdx,1);
     ops.splice(tIdx,0,moved);
-    trip.lastEdit=Date.now();save();renderOps(currentFilter);
+    ct().lastEdit=Date.now();save();renderOps(currentFilter);
     showToast('Порядок обновлён','success');
   };
   if(isTripReady()){
@@ -5583,6 +5781,7 @@ function openOpAction(id){
   // Это страховка к CSS pointer-events:none — на случай если событие всё же прошло.
   if(document.body.classList.contains('ops-readonly'))return;
   const op=trip.ops.find(o=>Number(o.id)===id);if(!op)return;
+  actionContext=tripContext();
   const opIdx=trip.ops.findIndex(o=>o.id===op.id)+1;
   currentOpId=id;
   const typeColors={расходы:'var(--red)',аванс:'var(--green)',премия:'var(--accent)'};
@@ -5617,12 +5816,14 @@ function openOpAction(id){
   }
 }
 function deleteOpAction(){
+  if(!editableOps()||!checkContext(actionContext))return;
   if(isTripLocked()){
     showToast('Рейс закрыт. Удаление недоступно.','error');
     return;
   }
   const opId=currentOpId;
   const doDelete=()=>{
+    if(!editableOps()||!checkContext(actionContext))return;
     if(!confirm('Удалить операцию?'))return;
     const trip=ct();trip.ops=trip.ops.filter(o=>Number(o.id)!==Number(opId));
     trip.lastEdit=Date.now();save();closeModal('opActionModal');renderOps(currentFilter);currentOpId=null;
@@ -5636,21 +5837,25 @@ function deleteOpAction(){
   doDelete();
 }
 function editOpStart(){
+  if(!editableOps()||!checkContext(actionContext))return;
   if(isTripLocked()){
     showToast('Рейс закрыт. Редактирование недоступно.','error');
     return;
   }
   const proceed=()=>{
+    if(!editableOps()||!checkContext(actionContext))return;
+    editContext=tripContext();
     const trip=ct();if(!trip)return;
     const op=trip.ops.find(o=>Number(o.id)===Number(currentOpId));if(!op)return;
     const typeEl=document.getElementById('editOpType');typeEl.value=op.type;onEditTypeChange();
+    updateCurDropdowns();
     const catEl=document.getElementById('editOpCat');catEl.value=op.cat;
     if(!catEl.value){const opt=document.createElement('option');opt.value=op.cat;opt.textContent=op.cat;catEl.appendChild(opt);catEl.value=op.cat;}
     onEditCatChange();
     document.getElementById('editOpDate').value=op.date;
     document.getElementById('editOpNote').value=op.note||'';
     document.getElementById('editOpSum').value=op.sum;
-    document.getElementById('editOpCur').value=op.cur||'';
+    document.getElementById('editOpCur').value=opCurrency(op)||'';
     document.getElementById('editOpDraft').checked=!!op.draft;
     syncDraftToggleVisual('editOp');
     document.getElementById('editOpErr').style.display='none';
@@ -5676,13 +5881,17 @@ function saveEditOp(){
   const cat=document.getElementById('editOpCat').value;const note=document.getElementById('editOpNote').value.trim();
   const sum=parseNum(document.getElementById('editOpSum').value);const cur=document.getElementById('editOpCur').value;
   const draft=document.getElementById('editOpDraft').checked;
-  if(!date){err.textContent='Укажите дату';err.style.display='';return;}
-  if(!cat){err.textContent='Выберите категорию';err.style.display='';return;}
-  if(cat==='Иное'&&!note){err.textContent='Для «Иное» обязательно примечание';err.style.display='';return;}
-  if(!sum||sum<=0){err.textContent='Введите сумму больше 0';err.style.display='';return;}
-  if(!cur){err.textContent='Выберите валюту';err.style.display='';return;}
+  if(!date){err.textContent='Укажите дату';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!cat){err.textContent='Выберите категорию';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(cat==='Иное'&&!note){err.textContent='Для «Иное» обязательно примечание';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!Number.isFinite(sum)||sum<0.01||Math.abs(cashRound(sum)-sum)>1e-8){err.textContent='Введите сумму от 0,01 с точностью до двух знаков';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!cur){err.textContent='Выберите валюту';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
+  if(!editableOps())return;
+  if(!checkContext(editContext,err))return;
+  if(!Number.isFinite(toEUR(sum,cur))||toEUR(sum,cur)<=0){err.textContent='Проверьте курс валюты';err.style.display='';err.scrollIntoView?.({block:'nearest'});return;}
   const trip=ct();const idx=trip.ops.findIndex(o=>Number(o.id)===Number(currentOpId));if(idx===-1)return;
-  trip.ops[idx]={...trip.ops[idx],date,type,cat,note,sum,cur,eur:toEUR(sum,cur),draft:draft||false};
+  trip.ops[idx]={...trip.ops[idx],date,type,cat,note,sum,cur,slot:cur==='EUR'?1:cur===tripCurrencies().cur2.name?2:3,eur:toEUR(sum,cur),draft:draft||false};
+  editContext=null;
   trip.lastEdit=Date.now();save();closeModal('opEditModal');renderOps(currentFilter);currentOpId=null;
 }
 
@@ -5698,8 +5907,8 @@ function calcSummaryFor(tripObj){
   const expenses=ops.filter(o=>o.type==='расходы').reduce((s,o)=>s+o.eur,0);
   const advance=ops.filter(o=>o.type==='аванс').reduce((s,o)=>s+o.eur,0);
   const bonus=ops.filter(o=>o.type==='премия').reduce((s,o)=>s+o.eur,0);
-  const r=v=>t.status==='closed'?v:Math.round(v*100)/100;
-  const total=r(debt)+r(stavka)+r(bonus)+r(expenses)-r(advance);
+  const total=netPay(t,debt,stavka,bonus,expenses,advance);
+
   return{dEx,dDisp,debt,stavka,stavkaLabel,stavkaFormula,expenses,advance,bonus,total};
 }
 function calcSummary(){const trip=ct();if(!trip)return{dEx:0,dDisp:0,debt:0,stavka:0,stavkaLabel:'',stavkaFormula:'',expenses:0,advance:0,bonus:0,total:0};return calcSummaryFor(trip);}
@@ -5736,7 +5945,7 @@ function renderSummary(){
   function buildGroup(title,opType,colorClass){
     const typeOps=ops.filter(o=>o.type===opType);if(!typeOps.length)return'';
     const draftCnt=typeOps.filter(o=>o.draft).length;
-    const bycat={};typeOps.forEach(o=>{if(!bycat[o.cat])bycat[o.cat]={sum:0,items:[],hasDraft:false};bycat[o.cat].sum+=o.eur;bycat[o.cat].items.push(o);if(o.draft)bycat[o.cat].hasDraft=true;});
+    const bycat=Object.create(null);typeOps.forEach(o=>{if(!bycat[o.cat])bycat[o.cat]={sum:0,items:[],hasDraft:false};bycat[o.cat].sum+=o.eur;bycat[o.cat].items.push(o);if(o.draft)bycat[o.cat].hasDraft=true;});
     const total=typeOps.reduce((s,o)=>s+o.eur,0);
     const rows=Object.entries(bycat).map(([cat,data])=>{
       const draftMark=data.hasDraft?'<span class="draft-warn-icon" style="margin-right:4px">⚠️</span>':'';
@@ -5746,11 +5955,11 @@ function renderSummary(){
           const idx=ops.findIndex(o=>o.id===op.id)+1;
           const draftCls=op.draft?' draft-op':'';
           const draftTag=op.draft?'<span style="color:var(--accent);font-weight:800;margin-right:4px">⚠️ ЧЕРНОВИК</span>':'';
-          return`<div class="inoye-item${draftCls}"><span class="inoye-note">${draftTag}<span style="font-size:9px;color:var(--muted);margin-right:4px">№${idx}</span>${op.note||'—'} <span style="font-size:10px">${fmtDate(op.date)}</span></span><span class="inoye-sum ${colorClass}">${fmt(op.sum)} ${op.cur}${op.cur!=='EUR'?' ≈ '+fmt(op.eur)+' EUR':''}</span></div>`;
+          return`<div class="inoye-item${draftCls}"><span class="inoye-note">${draftTag}<span style="font-size:9px;color:var(--muted);margin-right:4px">№${idx}</span>${pdfEsc(op.note||'—')} <span style="font-size:10px">${fmtDate(op.date)}</span></span><span class="inoye-sum ${colorClass}">${fmt(op.sum)} ${pdfEsc(op.cur)}${op.cur!=='EUR'?' ≈ '+fmt(op.eur)+' EUR':''}</span></div>`;
         }).join('');
       }
       const rowCls=data.hasDraft?' draft-op':'';
-      return`<div class="group-row${rowCls}"><div class="group-row-head"><span class="group-row-label">${draftMark}${cat}${cat==='Иное'&&data.items.length>1?' ('+opsWord(data.items.length)+')':''}</span><span class="group-row-val ${colorClass}">${fmt(data.sum)} EUR</span></div>${sub}</div>`;
+      return`<div class="group-row${rowCls}"><div class="group-row-head"><span class="group-row-label">${draftMark}${pdfEsc(cat)}${cat==='Иное'&&data.items.length>1?' ('+opsWord(data.items.length)+')':''}</span><span class="group-row-val ${colorClass}">${fmt(data.sum)} EUR</span></div>${sub}</div>`;
     }).join('');
     const draftBadge=draftCnt?`<span style="background:rgba(245,166,35,0.15);color:var(--accent);font-size:10px;font-weight:800;padding:2px 8px;border-radius:10px;margin-left:6px">⚠️ ${draftCnt}</span>`:'';
     const k={'расходы':['exp','card','Расходы'],'аванс':['adv','cash','Аванс'],'премия':['bon','gift','Премии']}[opType];
@@ -5760,18 +5969,39 @@ function renderSummary(){
 }
 
 // ===== CURRENCIES =====
+function validCurrencies(a,b){
+  return [a,b].every(v=>typeof v==='string'&&/^[A-ZА-ЯЁ0-9]{1,6}$/u.test(v))&&a!==b&&a!=='EUR'&&b!=='EUR'&&a!=='BYN'&&b!=='PLN';
+}
+function tripCurrencies(){return ct()?.trip?.fixedCurrencies||getCurs();}
+function opCurrency(o){
+  return o.slot===2?tripCurrencies().cur2.name:o.slot===3?tripCurrencies().cur3.name:o.cur;
+}
 function getCurs(){return state.currencies||{cur2:{name:'PLN',symbol:'zł'},cur3:{name:'BYN',symbol:'р'}};}
 function saveCurSettings(){
   const c2name=(document.getElementById('cur2Name').value.trim()||'PLN').toUpperCase();
   const c2sym=document.getElementById('cur2Symbol').value.trim()||'zł';
   const c3name=(document.getElementById('cur3Name').value.trim()||'BYN').toUpperCase();
   const c3sym=document.getElementById('cur3Symbol').value.trim()||'р';
+  if(!validCurrencies(c2name,c3name)){
+    loadCurSettings();showToast('Используйте разные коды. EUR закреплён за основной валютой.','error');return;
+  }
+  const old=getCurs();
+  const renamed=old.cur2.name!==c2name||old.cur3.name!==c3name;
+  if(renamed&&state.trips.some(x=>x.ops.some(o=>o.cur!=='EUR'))&&!confirm('Изменить обозначения валют в открытых рейсах? Суммы и курсы останутся прежними.')){loadCurSettings();return;}
+  if(renamed)for(const x of state.trips){
+    if(x.trip.status&&x.trip.status!=='active'){if(!x.trip.fixedCurrencies)x.trip.fixedCurrencies=JSON.parse(JSON.stringify(old));continue;}
+    for(const o of x.ops){
+      if(o.cur==='EUR')continue;
+      if(!o.slot)o.slot=o.cur===old.cur2.name||o.cur==='PLN'?2:o.cur===old.cur3.name||o.cur==='BYN'?3:0;
+      if(o.slot===2)o.cur=c2name;else if(o.slot===3)o.cur=c3name;
+    }
+  }
   state.currencies={cur2:{name:c2name,symbol:c2sym},cur3:{name:c3name,symbol:c3sym}};save();
-  updateCurDropdowns();const st=document.getElementById('curSaveStatus');if(st){st.textContent='✅ Сохранено';setTimeout(()=>{st.textContent='';},2000);}
+  loadCurSettings();const st=document.getElementById('curSaveStatus');if(st){st.textContent='✅ Сохранено';setTimeout(()=>{st.textContent='';},2000);}
 }
 function updateCurDropdowns(){
-  const c=getCurs();
-  ['opCur','editOpCur'].forEach(id=>{const sel=document.getElementById(id);if(!sel)return;const cur=sel.value;sel.innerHTML=`<option value="">— выбрать —</option><option value="EUR">EUR €</option><option value="${c.cur2.name}">${c.cur2.name} ${c.cur2.symbol}</option><option value="${c.cur3.name}">${c.cur3.name} ${c.cur3.symbol}</option>`;if([...sel.options].some(o=>o.value===cur))sel.value=cur;});
+  const c=tripCurrencies();
+  ['opCur','editOpCur'].forEach(id=>{const sel=document.getElementById(id);if(!sel)return;const cur=sel.value;sel.innerHTML=`<option value="">— выбрать —</option><option value="EUR">EUR €</option><option value="${pdfEsc(c.cur2.name)}">${pdfEsc(c.cur2.name)} ${pdfEsc(c.cur2.symbol)}</option><option value="${pdfEsc(c.cur3.name)}">${pdfEsc(c.cur3.name)} ${pdfEsc(c.cur3.symbol)}</option>`;if([...sel.options].some(o=>o.value===cur))sel.value=cur;});
   const l2=document.getElementById('labelCur2');const l3=document.getElementById('labelCur3');if(l2)l2.textContent='EUR/'+c.cur2.name;if(l3)l3.textContent='EUR/'+c.cur3.name;
 }
 function loadCurSettings(){const c=getCurs();const n2=document.getElementById('cur2Name');const s2=document.getElementById('cur2Symbol');const n3=document.getElementById('cur3Name');const s3=document.getElementById('cur3Symbol');if(n2)n2.value=c.cur2.name;if(s2)s2.value=c.cur2.symbol;if(n3)n3.value=c.cur3.name;if(s3)s3.value=c.cur3.symbol;updateCurDropdowns();}
@@ -5781,7 +6011,7 @@ function renderSettings(){
   loadCurSettings();renderKadModeUI();updateBackupUI();applyTheme();
   ['расходы','аванс','премия'].forEach(type=>{
     const el=document.getElementById('catList-'+type);
-    el.innerHTML=(state.cats[type]||[]).map((c,i)=>{const locked=c==='Иное';return`<div class="cat-item"><span class="cat-name">${c}</span>${locked?`<span class="cat-locked">обязательная</span>`:`<button class="cat-del" onclick="deleteCat('${type}',${i})">✕</button>`}</div>`;}).join('')||'<div style="color:var(--muted);font-size:13px;padding:8px 0">Нет категорий</div>';
+    el.innerHTML=(state.cats[type]||[]).map((c,i)=>{const locked=c==='Иное';return`<div class="cat-item"><span class="cat-name">${pdfEsc(c)}</span>${locked?`<span class="cat-locked">обязательная</span>`:`<button class="cat-del" onclick="deleteCat('${type}',${i})">✕</button>`}</div>`;}).join('')||'<div style="color:var(--muted);font-size:13px;padding:8px 0">Нет категорий</div>';
   });
 }
 // Раскрытие/сокрытие группы категорий в настройках
@@ -5965,14 +6195,14 @@ function pdfReportSummary(tripObj,ctx){
   return ctx?window.calcSummaryForTripWithCtx(tripObj,ctx):calcSummaryFor(tripObj);
 }
 function calcLines(tripObj,s,ctx){
-  const t=tripObj.trip||{},ops=tripObj.ops||[],c=pdfReportCurrencies(ctx),isKad=t.payType==='kadencia';
+  const t=tripObj.trip||{},ops=tripObj.ops||[],c=t.fixedCurrencies||pdfReportCurrencies(ctx),isKad=t.payType==='kadencia';
   const parts=[`${fmt(s.stavka)} ${isKad?'каденция':'ставка'}`,`+ ${fmt(s.expenses)} расходы`,`+ ${fmt(s.bonus)} премии`,`− ${fmt(s.advance)} аванс`];
   if(s.debt)parts.push(`${s.debt<0?'−':'+'} ${fmt(Math.abs(s.debt))} долг`);
   const out=[parts.join(' ')+` = ${s.total<-0.004?'−':''}${fmt(Math.abs(s.total))} EUR`];
   if(isKad)out.push('Каденция: '+s.stavkaFormula+(s.stavkaFormula.includes('плюс')?`, всего ${fmt(s.stavka)}`:` = ${fmt(s.stavka)}`));
   const rate=(val,cur,alias,def)=>{
     if(parseNum(val))return`1 EUR = ${fmt(parseNum(val))} ${cur}`;
-    return ops.some(o=>o.cur===cur||o.cur===alias)?`1 EUR = ${fmt(def)} ${cur} (курс не задан, взят по умолчанию)`:'';
+    return ops.some(o=>o.cur===cur||o.cur===alias)?`1 EUR = — ${cur} (укажите курс)`:'';
   };
   const rates=[rate(t.rateEURPLN,c.cur2.name,'PLN',4.25),rate(t.rateEURBYN,c.cur3.name,'BYN',3.20)].filter(Boolean);
   if(rates.length)out.push('(курс: '+rates.join(' · ')+')');
@@ -6001,7 +6231,9 @@ function pdfCanvas(P,H){
       const test=line?line+' '+word:word;
       if(g.width(test)<=max){line=test;return;}
       if(line)lines.push(line);line=word;
-      while(g.width(line)>max&&line.length>1){let i=line.length-1;while(i>1&&g.width(line.slice(0,i))>max)i--;lines.push(line.slice(0,i));line=line.slice(i);}
+      if(g.width(line)>max){
+        let s='';for(const ch of line){if(s&&g.width(s+ch)>max){lines.push(s);s='';}s+=ch;}line=s;
+      }
     });lines.push(line);});return lines;};
   const stops=P.wall.match(/#[0-9a-f]{6}/gi)||[P.bg];
   if(stops.length>1){const gr=x.createLinearGradient(0,0,0,H);stops.forEach((c,i)=>gr.addColorStop(i/(stops.length-1),c));x.fillStyle=gr;}else x.fillStyle=stops[0];
@@ -6016,7 +6248,7 @@ function pdfCardHead(g,X,Y,w,color,title,right){
 function pdfKvCard(g,X,Y,w,color,title,right,rows,note,size,draw){
   const lh=size+2.5;
   const prep=rows.map(([a,b,bold])=>{g.font(size,600);const vw=g.width(b);g.font(size,bold?700:400);return{a:g.wrap(a,Math.max(50,w-30-vw)),b,bold};});
-  g.font(9);const notes=note?g.wrap(note,w-22).slice(0,14):[];
+  g.font(9);const notes=note?g.wrap(note,w-22):[];
   const h=28+prep.reduce((n,r)=>n+r.a.length*lh+6,0)+(notes.length?notes.length*11.5+8:0)+4;
   if(!draw)return h;
   g.box(X,Y,w,h,11,g.P.card);pdfCardHead(g,X,Y,w,color,title,right);
@@ -6053,7 +6285,7 @@ function pdfHeader(g,tripObj,s,kind,opts){
   return yy;
 }
 function pdfTripInfo(t,ctx){
-  const isKad=t.payType==='kadencia',daily=parseNum(t.dailyRate),kad=isKad?calcKadencia(t,daily,ctx?.kadMode||undefined):null,c=pdfReportCurrencies(ctx);
+  const isKad=t.payType==='kadencia',daily=parseNum(t.dailyRate),kad=isKad?calcKadencia(t,daily,ctx?.kadMode||undefined):null,c=t.fixedCurrencies||pdfReportCurrencies(ctx);
   const dt=(d,tm)=>d?fmtDate(d)+(tm?' '+tm:''):'—';
   const rows=[['Начало',dt(t.dateStart,t.timeStart)],['Окончание',dt(t.dateEnd,t.timeEnd)]];
   if(t.dateStart&&t.dateEnd){const m=calcMinutesTotal(t.dateStart,t.timeStart,t.dateEnd,t.timeEnd);
@@ -6065,15 +6297,29 @@ function pdfTripInfo(t,ctx){
 }
 const pdfGroups=(P,s)=>[['расходы','Расходы',P.exp,s.expenses],['аванс','Авансы',P.adv,s.advance],['премия','Премии',P.bon,s.bonus]];
 
+function splitReportNote(g,note,width){
+  g.font(9);const lines=g.wrap(note||'',width);
+  return lines.length>10?{first:'Полное примечание — на следующем листе',lines}:{first:note||'',lines:[]};
+}
+function notePages(note,x,theme,emit){
+  for(let i=0;i<note.lines.length;i+=48){
+    const g=pdfCanvas(theme,PDF_H);
+    g.font(14,700);g.text('Примечание к рейсу · '+(1+i/48),28,44,theme.text);
+    g.font(11,600);g.text(g.wrap(x.trip.tripName||'Без названия',PDF_W-56)[0],28,67,theme.muted);
+    g.font(10);note.lines.slice(i,i+48).forEach((line,j)=>g.text(line,28,95+j*15,theme.text));
+    emit(g.cv);
+  }
+}
 // краткий: одна страница, суммы по категориям
 function drawShortPages(tripObj,opts){
   const P=pdfTheme(),t=tripObj.trip||{},ops=tripObj.ops||[],s=pdfReportSummary(tripObj,opts.ctx);
+  const note=splitReportNote(pdfCanvas(P,1),t.tripNote,228);
   const rowsOf=type=>sumByCategory(ops,type).map(([cat,v])=>[`${cat} (${opsWord(v.n)})`,fmt(v.sum)]);
   const paint=g=>{
     const y=pdfHeader(g,tripObj,s,'Краткий',opts);
     // всё про оплату — в своей карточке, в данных рейса остаётся только сам рейс
     const isKad=t.payType==='kadencia',info=pdfTripInfo(t,opts.ctx),payKeys=['Расчёт','Дней к оплате','Суточные','Оплата'];
-    const left=pdfKvCard(g,20,y,250,P.cad,'Данные рейса','',info.filter(r=>!payKeys.includes(r[0])),t.tripNote||'',10.5,true);
+    const left=pdfKvCard(g,20,y,250,P.cad,'Данные рейса','',info.filter(r=>!payKeys.includes(r[0])),note.first,10.5,true);
     let ry=y;
     ry+=pdfKvCard(g,280,ry,PDF_W-300,P.cad,isKad?'Каденция':'Ставка',fmt(s.stavka),
       isKad?info.filter(r=>payKeys.includes(r[0])):[['Ставка за рейс',fmt(s.stavka)]],isKad?s.stavkaFormula+(s.stavkaFormula.includes('плюс')?`, всего ${fmt(s.stavka)}`:` = ${fmt(s.stavka)}`):'',10.5,true)+10;
@@ -6082,7 +6328,7 @@ function drawShortPages(tripObj,opts){
   };
   const need=Math.ceil(paint(pdfCanvas(P,PDF_H)));
   const g=pdfCanvas(P,Math.max(PDF_H,need));paint(g);
-  return[g.cv];
+  const pages=[g.cv];notePages(note,tripObj,P,cv=>pages.push(cv));return pages;
 }
 // полный: все операции, при необходимости на нескольких листах
 function drawFullPages(tripObj,opts,emit){
@@ -6090,19 +6336,25 @@ function drawFullPages(tripObj,opts,emit){
   const X=218,W=PDF_W-238,BOTTOM=PDF_H-30;
   let g=pdfCanvas(P,PDF_H),y=pdfHeader(g,tripObj,s,'Полный',opts),page=1;
   const top=y;
-  y+=pdfKvCard(g,20,y,190,P.cad,'Данные рейса','',pdfTripInfo(t,opts.ctx),t.tripNote||'',9.5,true)+10;
+  const note=splitReportNote(g,t.tripNote,168);
+  y+=pdfKvCard(g,20,y,190,P.cad,'Данные рейса','',pdfTripInfo(t,opts.ctx),note.first,9.5,true)+10;
   const calc=[[t.payType==='kadencia'?'Каденция':'Ставка',fmt(s.stavka)],['+ Расходы',fmt(s.expenses)],['+ Премии',fmt(s.bonus)],['− Аванс',fmt(s.advance)]];
   if(s.debt)calc.push(['Долг',fmt(s.debt)]);
   calc.push(['Итого на руки',(s.total<0?'−':'')+fmt(Math.abs(s.total)),true]);
   pdfKvCard(g,20,y,190,P.cad,'Расчёт','',calc,'',9.5,true);
   y=top;
-  const footer=()=>{g.font(8.5);g.text(`${t.tripName||'Без названия'} · лист ${page}`,PDF_W-20,PDF_H-12,P.muted,'right');};
+  const footer=()=>{g.font(8.5);g.text(`${g.wrap(t.tripName||'Без названия',PDF_W-130)[0]} · лист ${page}`,PDF_W-20,PDF_H-12,P.muted,'right');};
   const nextPage=()=>{footer();emit(g.cv);page++;g=pdfCanvas(P,PDF_H);y=22;};
   pdfGroups(P,s).forEach(([type,title,color,sum])=>{
-    const rows=ops.map((o,i)=>({o,n:i+1})).filter(r=>r.o.type===type).map(({o,n})=>{
+    const rows=ops.map((o,i)=>({o,n:i+1})).filter(r=>r.o.type===type).flatMap(({o,n})=>{
       const cur=o.cur&&o.cur!=='EUR'?fmt(parseNum(o.sum))+' '+o.cur:'';
-      g.font(9.5);const lines=g.wrap((o.draft?'ЧЕРНОВИК · ':'')+o.cat+(o.note?' · '+o.note:''),W-(cur?176:118)).slice(0,8);
-      return{o,n,cur,lines,h:lines.length*12+6};
+      g.font(9.5);const lines=g.wrap((o.draft?'ЧЕРНОВИК · ':'')+o.cat+(o.note?' · '+o.note:''),W-(cur?176:118));
+      const parts=[];
+      for(let k=0;k<lines.length;k+=32){
+        const part=lines.slice(k,k+32);
+        parts.push({o,n,cur:k?'':cur,more:k>0,lines:part,h:part.length*12+6});
+      }
+      return parts;
     });
     let start=0,first=true;
     while(start<rows.length){
@@ -6115,10 +6367,10 @@ function drawFullPages(tripObj,opts,emit){
       rows.slice(start,end).forEach(r=>{
         if(r.o.draft)g.box(X+4,ry,W-8,r.h,4,P.bon,.14);
         g.box(X+9,ry,W-18,1,0,P.muted,.18);
-        g.font(9.5);g.text(String(r.n),X+9,ry+13,P.muted);g.text(r.o.date?fmtDate(r.o.date).slice(0,5):'',X+28,ry+13);
+        g.font(9.5);g.text(r.more?'↳':String(r.n),X+9,ry+13,P.muted);g.text(!r.more&&r.o.date?fmtDate(r.o.date).slice(0,5):'',X+28,ry+13);
         r.lines.forEach((l,k)=>g.text(l,X+62,ry+13+k*12));
         if(r.cur)g.text(r.cur,X+W-58,ry+13,P.muted,'right');
-        g.font(9.5,700);g.text(fmt(r.o.eur),X+W-9,ry+13,P.text,'right');
+        g.font(9.5,700);if(!r.more)g.text(fmt(r.o.eur),X+W-9,ry+13,P.text,'right');
         ry+=r.h;
       });
       y+=h+11;start=end;first=false;
@@ -6126,6 +6378,7 @@ function drawFullPages(tripObj,opts,emit){
   });
   if(!ops.length){g.box(X,y,W,36,11,P.card);g.font(10);g.text('Операций нет',X+W/2,y+22,P.muted,'center');}
   footer();emit(g.cv);
+  notePages(note,tripObj,P,emit);
 }
 // минимальный PDF: по одной картинке на страницу
 function jpegPagesToPdf(list){
@@ -6317,8 +6570,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const btn = document.getElementById('btnManualSave');
   if (btn) {
     btn.addEventListener('click', async () => {
-      await new Promise(resolve => commitTripForm(resolve));
-      autoSaveTrip();
+      if(isTripLocked()||!ct())return;
+      commitTripForm(async()=>{
+      if(isTripLocked()||!ct())return;
+      save();
+
       btn.disabled = true;
       btn.style.opacity = '0.6';
       updateSaveStatus('saving');
@@ -6337,16 +6593,17 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.innerHTML = '❌ Ошибка';
         setTimeout(() => { btn.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-save"/></svg> Сохранить рейс'; }, 2000);
       } finally {
-        btn.disabled = false;
+        btn.disabled = !!isTripLocked();
         btn.style.opacity = '1';
       }
+      });
     });
     btn.addEventListener('mousedown', () => { btn.style.transform = 'scale(0.98)'; });
     btn.addEventListener('mouseup', () => { btn.style.transform = 'scale(1)'; });
   }
 
   // Стартовый статус
-  setTimeout(() => updateSaveStatus('idle'), 500);
+  setTimeout(() => {if(!window._localDirty)updateSaveStatus('idle');}, 500);
   // Запускаем live-таймер длительности (для рейсов без даты конца)
   startDurationLive();
   // Применяем блокировку для закрытых рейсов при загрузке
@@ -6494,6 +6751,171 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
   #screen-trip .field-row:has(#rateEURPLN) .field{gap:4px}
 }
 </style>
+<style id="responsive-driver">
+/* Responsive layout: size to the available content area, including display cutouts. */
+:root{--edge-l:env(safe-area-inset-left,0px);--edge-r:env(safe-area-inset-right,0px);--edge-b:env(safe-area-inset-bottom,0px)}
+@supports(height:100dvh){html,body,#app{height:100dvh}}
+#app{padding-left:var(--edge-l);padding-right:var(--edge-r);min-width:0}
+#app .nav{left:var(--edge-l);right:var(--edge-r)}
+:root[data-glass] #app .nav{left:calc(8px + var(--edge-l));right:calc(8px + var(--edge-r))}
+#app .nav-btn{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:48px}
+#app #fabAddOp,#app #tripsFab{right:calc(16px + var(--edge-r))!important}
+#app .content{scroll-padding-bottom:calc(90px + var(--edge-b));min-width:0}
+body:not(.kb-open) #app>.content{padding-bottom:calc(84px + var(--edge-b))}
+body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
+#app #screen-ops{padding-bottom:84px}
+#app .screen,#app .header-top{max-width:780px}
+#app .screen{margin-inline:auto}
+#app .header .header-top{margin-inline:auto!important;gap:6px;flex-wrap:wrap}
+:root[data-glass] #app .header .header-top{width:calc(100% - 18px);padding:4px 10px 4px 12px!important}
+#app .header-right{min-width:0;gap:9px!important;flex-wrap:wrap;justify-content:flex-end}
+#app .trips-btn,#app #userAvatarWrap,#app #liveBadge{min-height:42px}
+#app #userAvatarWrap{display:flex;align-items:center;justify-content:center;min-width:38px}
+#app #liveBadge{max-width:100%;justify-content:center;flex-shrink:1;min-width:0}
+#app #liveSumVal{white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#app #syncIndicator{white-space:nowrap}
+#resolveConflict{background:var(--red);color:white;font:600 14px var(--font);padding:calc(9px + env(safe-area-inset-top)) 12px 9px;border:0;flex:none}
+#app .screen-heading-row,#app .sum-total-line,#app .group-row-head,#app .sum-card-head,#app .sum-row,#opsEditorBar,#app .trips-grand-total,.kad-line,.kad-pick,.pw-actions{flex-wrap:wrap}
+#app .screen-heading-row .section-title,#app .screen-heading #opsCount,#app .group-row-label,#app .group-row-val,#app .sum-total-line,#app #summaryTotal,#app .cat-name,#app .kad-line span,#app .sum-card,#app .inoye-item,.modal,.modal .btn{min-width:0;white-space:normal!important;overflow-wrap:anywhere}
+#app #screen-summary .btn-green,#app #screen-trip .status-btn,#app #screen-trip .pay-btn,#app #kadRow,#app .trips-filter-chip,#app #screen-ops .filter-tab,#app #btnManualSave,#app #screen-trip .btn-danger,#app .theme-btn,#app .ops-editor-toggle,.modal .btn,.modal .field input,.modal .field select,.modal .draft-toggle{min-height:44px}
+#app #screen-trip .status-btn,#app #screen-trip .pay-btn,#app #screen-ops .filter-tab,#app #screen-settings .theme-btn{height:auto;white-space:normal;min-width:0;line-height:1.25;overflow-wrap:anywhere}
+#app #screen-trip .status-btn::before{margin-right:0}
+#screen-trip .field>div:has(>.date-today-btn),.modal .field>div:has(>.date-today-btn){display:grid!important;grid-template-columns:minmax(0,1fr) 44px;gap:4px!important;align-items:center}
+#app #screen-trip .field .date-today-btn,.modal .field>div .date-today-btn{position:static;transform:none;width:44px;height:44px;background:var(--card2)!important;border-radius:10px}
+#app #screen-trip .field input[type=date],#app #screen-trip .field input[type=time],.modal .field input[type=date]{min-width:0;max-width:100%;min-height:44px;padding:0 6px!important}
+#app #screen-trip input::-webkit-calendar-picker-indicator,.modal .field input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0}
+#app #screen-trip .field input[type=date],#app #screen-trip .field input[type=time],.modal input[type=date]{position:relative}
+:root #app #screen-trip .field input:not(#_),:root .modal .field input:not(#_),:root .modal .field select:not(#_){font-size:16px!important;min-height:44px;min-width:0}
+#app #screen-trip .field-row:has(input[type=date]){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+#app #screen-trip .field-row:has(#rateEURPLN) .field{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+#app #screen-trip .field-row:has(#rateEURPLN) input{width:100%}
+#app #screen-trip .dur-col,#app #screen-trip .duration-counter-val,#app #screen-trip .days-badge{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#app #screen-trip .field:has(#tripNote){flex-wrap:wrap}
+#app #screen-trip #tripNote:not(:focus){min-width:0}
+.modal-overlay{padding-left:var(--edge-l);padding-right:var(--edge-r)}
+.modal-overlay .modal{max-width:min(100%,560px);max-height:calc(100dvh - env(safe-area-inset-top) - 8px);scroll-padding-bottom:64px}
+.modal :is(.alert,.ready-warn-text,.kad-warn-recap-row,.kad-pick span),#app .settings-collapse-body input,#app .settings-input,.modal .field{min-width:0;overflow-wrap:anywhere}
+.modal .alert:not([style*="display: none"]){scroll-margin-top:12px}
+#app #screen-ops .op-cell-meta{white-space:normal;flex-wrap:wrap;gap:2px 4px}
+#app #screen-ops .op-cell-meta-note{white-space:nowrap;max-width:100%}
+#app #screen-ops .op-cell-sum,#app #screen-trips .trip-list-right{max-width:42%;min-width:0}
+#app #screen-ops .op-cell-sum-val,#app #screen-trips .trip-list-total,#app #screen-trips .trip-list-meta,#app .trips-grand-total-right,#app .status-total-val,#app .status-total-val span,#app .trips-filter-chip-name{white-space:normal!important;min-width:0;overflow-wrap:anywhere;max-width:100%}
+#app .trips-grand-total-right,#app .status-total-val,#app .trips-filter-chip{flex-wrap:wrap}
+#app #screen-trips .status-totals{grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
+#app #screen-trips .status-total-card{min-width:0}
+#app .trips-header-top{flex-wrap:wrap}
+#app .trips-header-title-text{font-size:clamp(20px,6vw,27px)!important}
+#app #screen-trips .trips-header{padding:calc(10px + env(safe-area-inset-top)) 14px 6px!important}
+#app #screen-trips .trips-header-icon-btn{min-width:42px;min-height:42px}
+#screen-settings .skin-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+#screen-settings .skin{min-width:0;overflow-wrap:anywhere}
+#app #screen-settings .card .btn{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:44px}
+#app #screen-settings .settings-collapse-body>div:has(input),#app #screen-settings .backup-actions{flex-wrap:wrap}
+#app #screen-settings .settings-collapse-body input{flex-basis:120px!important}
+#app .backup-actions .btn{flex:1 1 144px!important}
+@media(max-width:540px){
+  #app .header .header-top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 9px}
+  #app .header-right{display:contents}
+  #app .trips-btn{justify-self:start;max-width:100%}
+  #app #liveBadge{grid-area:2/1/3/-1;min-height:40px;border-radius:12px!important}
+  #app #liveBadge:not(.on)::after{content:"Показать сумму на сейчас";font:500 12px var(--font);color:var(--text);white-space:normal}
+  #app #liveSumVal{font-size:17px}
+  #app #screen-trips .trips-filter-chip{gap:3px}
+  #app #screen-trips .trip-list-item{display:grid!important;grid-template-columns:32px minmax(0,1fr) 12px;gap:4px 9px;min-height:64px}
+  #app #screen-trips .trip-list-icon{grid-area:1/1/3/2}
+  #app #screen-trips .trip-list-info{grid-area:1/2/2/3}
+  #app #screen-trips .trip-list-right{grid-area:2/2/3/3;max-width:100%;align-items:flex-start;text-align:left}
+  #app #screen-trips .trip-list-arrow{grid-area:1/3/3/4}
+  #app #screen-trips .trip-list-total{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+  #app #screen-trips .trip-list-name{white-space:normal;overflow-wrap:anywhere}
+  #app #screen-ops .op-row{min-height:64px}
+  #app #screen-ops .op-cell-cat{white-space:normal;overflow-wrap:anywhere}
+  #screen-settings .theme-row{flex-wrap:wrap}
+  #screen-settings .theme-row .theme-btn{flex:1 1 94px}
+  .modal .field-row:has(input[type=date]){grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:420px){
+  #app #screen-trip .field-row:has(input[type=date]){grid-template-columns:minmax(0,1fr)}
+  #app #screen-trip .field-row:has(input[type=date])>.field{display:grid;grid-template-columns:minmax(74px,1fr) minmax(170px,2fr);align-items:center;gap:6px}
+  #app #screen-trip .field-row:has(input[type=date]) label{white-space:normal;overflow-wrap:anywhere}
+  #app #screen-trip .field-row{gap:2px 8px}
+  #app #screen-settings .skin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app #screen-ops .filter-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+  #app #screen-ops .screen-heading{position:relative}
+  #app #screen-trips .trips-filter-chip{flex-direction:column;gap:2px}
+  #app #screen-trips .trips-filter-chip .trips-filter-chip-dot{display:none!important}
+  #app #screen-trips .trips-filter-chip.on .trips-filter-chip-name{color:var(--accent);font-weight:700!important}
+}
+@media(max-width:350px){
+  #app #screen-trip .field-row:has(input[type=date])>.field{display:block}
+  #app #screen-trip .dur-box{flex-direction:column}
+  #app #screen-trip .dur-box>div+div{border:0;border-top:1px solid var(--line)}
+  #app #screen-trip .status-btn{flex-direction:column;gap:3px}
+  #app .trips-btn{gap:4px!important;font-size:14px!important}
+  #app #screen-summary .screen-heading-row .section-title{font-size:18px!important;white-space:normal!important}
+  #app #screen-ops .op-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;padding:8px;gap:4px 7px}
+  #app #screen-ops .op-row-stripe{margin:0;grid-area:1/1/3/2}
+  #app #screen-ops .op-cell-info{grid-area:1/2/2/3}
+  #app #screen-ops .op-cell-sum{grid-area:2/2/3/3;flex-direction:row;align-items:baseline;gap:4px;max-width:100%;flex-wrap:wrap}
+  #app #screen-ops .op-row-chev,#app #screen-ops .op-row-drag{grid-area:1/3/3/4}
+  .modal .field-row{grid-template-columns:minmax(0,1fr)}
+  .modal .pw-actions button{flex-basis:130px}
+  #app #screen-trip .field-row:has(#rateEURPLN){grid-template-columns:minmax(0,1fr)}
+}
+@media(max-height:620px),(orientation:landscape) and (max-height:540px){
+  #app .screen .screen-heading,#app #screen-trips .trips-header{position:relative}
+  #app .header{padding-top:env(safe-area-inset-top)!important}
+  #app .header .header-top{padding-bottom:3px}
+  #app #screen-trips .trips-header{padding-top:env(safe-area-inset-top)!important}
+  #authWrap,#pendingWrap{overflow-y:auto}
+}
+@media(orientation:landscape) and (max-height:500px){
+  #app .header .header-top{max-width:none}
+  #app .nav-btn{min-height:42px;flex-direction:row;align-items:center;justify-content:center}
+  #app .header:has(#liveBadge.on) .trips-btn-count{display:none!important}
+}
+@media(pointer:coarse){
+  #app input,#app textarea,.modal input,.modal textarea{scroll-margin-block:72px}
+}
+/* Flexible labels, amounts and controls even if a phone enlarges system type. */
+#app #screen-summary :is(.group-title,.g-name,.group-row-sub,.inoye-item),#opActionInfo>div{flex-wrap:wrap;row-gap:4px}
+#app #screen-summary :is(.g-total,.g-name,.group-row-sub span,.inoye-sum,.inoye-note),#opActionSum,.kad-warn-recap-row span,#app .trips-header-title-text{max-width:100%;min-width:0;white-space:normal!important;overflow-wrap:anywhere}
+#app #screen-summary .g-total{margin-inline-start:auto}
+#app #screen-trip .status-toggle{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app #screen-trip .date-line,.modal-overlay .modal .field .date-line{display:grid!important;grid-template-columns:minmax(0,1fr) 44px;gap:4px!important;align-items:center}
+#app #screen-trip .date-line input,.modal-overlay .modal .field .date-line input{width:100%;box-sizing:border-box;font-size:16px!important}
+.modal-overlay .modal .field .date-line input{padding:0 6px!important}
+.modal-overlay .modal .field-row input:not([type=checkbox]),.modal-overlay .modal .field-row select{max-width:100%;min-width:0}
+#app #screen-settings .skin span{overflow-wrap:anywhere;white-space:normal}
+#app .ops-editor-info{overflow-wrap:anywhere}
+#app #screen-ops .op-row-drag{min-width:36px;min-height:44px;touch-action:none}
+#app #screen-trip .rates-grid>.field{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+#app .screen-heading #opsCount{line-height:1.35}
+#app .trips-btn-count:empty{display:none!important}
+#app #tripsBtnCount{max-width:58px;overflow:hidden}
+#app #screen-settings .settings-collapse-body .cat-name{white-space:normal}
+#app #screen-trip #stavkaFields .field input,#app #screen-trip #kadenciaFields .field input{flex:0 1 clamp(116px,32vw,136px);width:clamp(116px,32vw,136px)}
+#screen-trip .field input:disabled,#screen-trip textarea:disabled{-webkit-text-fill-color:var(--text)}
+@media(max-width:540px){
+  .modal-overlay .modal .field-row.date-fields{grid-template-columns:minmax(0,1fr);gap:0!important}
+  #app .header-top .trips-btn{min-width:0}
+}
+@media(max-width:420px){
+  #app #screen-trip .date-fields{grid-template-columns:minmax(0,1fr)}
+  #app .screen-heading #opsCount{max-width:48%;text-align:right}
+  #app .screen-heading .screen-trip-meta-row,#app .screen-heading #opsTripInfo>div{flex-wrap:wrap}
+  #app .screen-heading .current-trip-meta,#app .screen-heading #opsTripInfo>div>span:first-child{flex-basis:160px;white-space:normal;line-height:1.35}
+}
+@media(max-width:350px){
+  #app #screen-trip .rates-grid{grid-template-columns:minmax(0,1fr)}
+  #app #screen-trip #stavkaFields .field,#app #screen-trip #kadenciaFields .field{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+  #app #screen-trip #stavkaFields .field input,#app #screen-trip #kadenciaFields .field input{width:100%}
+}
+@media(max-height:500px){
+  #app #screen-trip .screen-heading,#app #screen-ops .screen-heading,#app #screen-settings .screen-heading,#app #screen-summary .screen-heading{position:relative}
+  #app .header #liveBadge{min-height:34px}
+}
+</style>
 <script id="kb-guard">
 // Пока открыта клавиатура, всё, что вводится, держим над ней; после закрытия возвращаем как было
 (function(){
@@ -6519,7 +6941,7 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
   const reveal=(el,box)=>{
     const label=el.closest('.field')||el,top=label.getBoundingClientRect().top,b=box.getBoundingClientRect();
     const head=box.querySelector('.screen.active > .screen-heading');
-    const d=top-b.top-(head?head.getBoundingClientRect().height:0)-8;
+    const d=top-b.top-(head&&getComputedStyle(head).position==='sticky'?head.getBoundingClientRect().height:0)-8;
     if(Math.abs(d)>2)box.scrollTop+=d;
   };
   let padded=null;
