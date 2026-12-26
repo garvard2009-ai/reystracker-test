@@ -1428,7 +1428,9 @@ body.ops-editor-on #screen-ops .op-row-chev{display:none}
 .adm-name{min-width:0;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
 .adm-email{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.55}
 .adm-meta{font-size:11.5px;color:var(--muted);line-height:1.4}
-.adm-bottom .adm-meta{max-width:175px}
+.adm-bottom .adm-meta{max-width:100%;overflow-wrap:anywhere}
+.adm-meta .adm-seen{display:block;color:var(--text);font-variant-numeric:tabular-nums}
+.adm-meta time{white-space:nowrap}
 .adm-pill{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;padding:2px 7px;border-radius:10px}
 .adm-pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .adm-pill.approved{color:var(--green);background:rgba(52,199,89,.13)}
@@ -3140,7 +3142,8 @@ async function loadAdminUsers() {
       const isAdmin = u.uid === ADMIN_UID;
       const statusMap = { approved: ['approved','Одобрен'], pending: ['pending','Ожидает'], blocked: ['blocked','Заблокирован'] };
       const [sc, sl] = isAdmin ? ['admin','Админ'] : (statusMap[u.status] || statusMap.pending);
-      const lastSeen = u.lastSeen?.seconds ? new Date(u.lastSeen.seconds*1000).toLocaleDateString('ru-RU') : '—';
+      const seenAt = Number.isFinite(u.lastSeen?.seconds) ? new Date(u.lastSeen.seconds*1000) : null;
+      const lastSeen = seenAt ? seenAt.toLocaleDateString('ru-RU')+' <time>'+seenAt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+'</time>' : '—';
       const joined = u.createdAt?.seconds ? new Date(u.createdAt.seconds*1000).toLocaleDateString('ru-RU') : '—';
       const side = (!isAdmin && sc === 'pending')
         ? `<button class="adm-approve" onclick="event.stopPropagation();adminApprove('${u.uid}')">Одобрить</button>` : '';
@@ -3150,7 +3153,7 @@ async function loadAdminUsers() {
         <div class="adm-main">
           <div class="adm-top"><span class="adm-name">${admEsc(u.name || 'Без имени')}</span><span class="adm-pill ${sc}">${sl}</span></div>
           <div class="adm-bottom">
-            <div class="adm-text"><div class="adm-email">${admEsc(u.email)}</div><div class="adm-meta">Рег: ${joined} · Был: ${lastSeen}</div>${side}</div>
+            <div class="adm-text"><div class="adm-email">${admEsc(u.email)}</div><div class="adm-meta">Регистрация ${joined}<span class="adm-seen">Вход ${lastSeen}</span></div>${side}</div>
             ${more}<span class="adm-chev">›</span>
           </div>
         </div>
