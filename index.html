@@ -1937,12 +1937,11 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
             </div>
           </div>
           <div id="dateOrderWarn" hidden>Конец рейса раньше начала. Проверьте даты и время.</div><div class="dur-box"><div id="daysInfo" style="display:none">
-            <svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span class="dur-col">Длительность:<span class="days-badge"><span id="daysCount">0</span> дн.</span></span>
+            <svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span class="dur-col"><span class="dur-label">Дни рейса</span><span class="days-badge"><span id="daysCount">0</span> дн.</span></span>
           </div>
           <div id="durationCounter" class="duration-counter" style="display:none">
-            <svg class="i" aria-hidden="true"><use href="#i-hour"/></svg><span class="duration-counter-label">Длительность</span>
-            <span class="duration-counter-val" id="tripDuration">00:00:00</span>
-            <span style="font-size:9px;color:var(--muted);margin-left:auto;letter-spacing:0.5px">DD:HH:MM</span>
+            <svg class="i" aria-hidden="true"><use href="#i-hour"/></svg>
+            <span class="dur-col"><span class="dur-label duration-counter-label">Дни:часы:мин</span><span class="duration-counter-val" id="tripDuration" title="Точная длительность (дни:часы:минуты)">00:00:00</span></span>
           </div></div>
         </div>
 
@@ -6482,6 +6481,42 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
 /* окно с полями на время ввода поднимается к верху экрана — клавиатура его не закрывает */
 .modal-overlay.kb-top{align-items:flex-start!important;box-sizing:border-box;padding-top:env(safe-area-inset-top);bottom:auto;overflow:hidden}
 .modal-overlay.kb-top .modal{border-radius:0 0 22px 22px!important;overflow-y:auto;overscroll-behavior:contain;transform:none!important;transition:none!important;min-height:0}
+</style>
+<style id="trip-date-duration-alignment">
+/* Cancel older vertical padding which pushed Safari's native date/time text below center. */
+#screen-trip .field input[type="date"],#screen-trip .field input[type="time"]{
+  box-sizing:border-box;height:36px;min-height:36px;padding:0 32px 0 10px!important;
+  display:flex;align-items:center;text-align:left;line-height:normal;
+}
+#screen-trip input[type="date"]::-webkit-date-and-time-value,
+#screen-trip input[type="time"]::-webkit-date-and-time-value{
+  display:flex;align-items:center;justify-content:flex-start;text-align:left;
+  height:100%;min-height:0;padding:0;margin:0;line-height:normal;
+}
+#screen-trip input[type="date"]::-webkit-datetime-edit,
+#screen-trip input[type="time"]::-webkit-datetime-edit{display:inline-flex;align-items:center;line-height:normal;padding:0;margin:0}
+#screen-trip input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+#screen-trip input[type="time"]::-webkit-datetime-edit-fields-wrapper{padding:0;margin:0;line-height:normal}
+#screen-trip .date-today-btn{top:50%;right:3px;transform:translateY(-50%);margin:0}
+#screen-trip .date-today-btn:active{transform:translateY(-50%) scale(.93)}
+/* Both duration blocks have the same baseline, column sizes, icon and label typography. */
+#screen-trip .dur-box{align-items:stretch}
+#screen-trip .dur-box>div,#screen-trip .dur-box>#durationCounter{
+  flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;
+  padding:7px 10px;margin:0;position:relative;
+}
+#screen-trip .dur-box>div+div,#screen-trip .dur-box>#durationCounter{border:0}
+#screen-trip .dur-box>#daysInfo:not([style*="none"])+#durationCounter{border-left:1px solid var(--line)}
+#screen-trip .dur-box>div[style*="none"]{display:none!important}
+#screen-trip .dur-box .dur-col{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;min-width:0}
+#screen-trip .dur-box .dur-label{display:block;color:var(--muted);font-size:11px!important;line-height:1.15;font-weight:600;letter-spacing:0!important;text-transform:none!important;white-space:nowrap;margin:0}
+#screen-trip .dur-box .days-badge,#screen-trip .dur-box .duration-counter-val{
+  display:block;font-family:var(--font)!important;font-size:14px!important;font-weight:700!important;line-height:1.15;
+  font-variant-numeric:tabular-nums;letter-spacing:0!important;margin:0;padding:0;white-space:nowrap;color:var(--blue)
+}
+#screen-trip .dur-box #durationCounter.live .duration-counter-val{color:var(--green)}
+#screen-trip .dur-box #durationCounter.live::before{position:absolute;top:7px;right:9px;margin:0;width:6px;height:6px}
+@media (max-width:350px){#screen-trip .dur-box>div,#screen-trip .dur-box>#durationCounter{gap:5px;padding:7px 6px}#screen-trip .dur-box .i{width:17px;height:17px}#screen-trip .dur-box .dur-label{font-size:10px!important}}
 </style>
 <script id="kb-guard">
 // Пока открыта клавиатура, всё, что вводится, держим над ней; после закрытия возвращаем как было
