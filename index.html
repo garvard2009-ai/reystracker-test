@@ -2524,6 +2524,7 @@ setPersistence(auth, browserLocalPersistence).catch(e => console.warn('Persisten
 
 let currentUser = null;
 let unsubscribeData = null;
+let _cloudSaveRun=null, _snapshotSequence=0;
 
 // Expose to global scope
 window._db = db;
@@ -2560,7 +2561,7 @@ window.signOut = async () => {
   window._localDirty = false;
   window._lastSyncTime = 0;
   window._lastSaveTime = null;
-  try { for (const key of ['reys_test_v1:rtcache','reys_test_v1:flightDiary_mirror','reys_test_v1:flightDiary_mirror_versions']) localStorage.removeItem(key); } catch(e){}
+  try { for (const key of ['reys_test_v1:rtcache','reys_test_v1:flightDiary_mirror','reys_test_v1:flightDiary_mirror_versions','reys_test_v1:pending_status']) localStorage.removeItem(key); } catch(e){}
   currentUser = null; window._currentUser=null; window._currentUserData=null; ADMIN_UID=null; window._ADMIN_UID=null;
   await fbSignOut(auth);
   location.reload();
@@ -2591,7 +2592,7 @@ onAuthStateChanged(auth, async (user) => {
   try {
     const marker = localStorage.getItem('reys_test_v1:cache_owner');
     if ((marker && marker !== user.uid) || (!marker && !isAdmin)) {
-      for (const key of ['reys_test_v1:rtcache','flightDiary_mirror','flightDiary_mirror_versions']) localStorage.removeItem('reys_test_v1:'+key);
+      for (const key of ['rtcache','flightDiary_mirror','flightDiary_mirror_versions','pending_status']) localStorage.removeItem('reys_test_v1:'+key);
     }
     localStorage.setItem('reys_test_v1:cache_owner', user.uid);
   } catch(e) {}
@@ -2749,13 +2750,19 @@ function subscribeToData(uid) {
   setSyncStatus('syncing');
   const dataRef = doc(db, 'users', uid, 'appdata', 'main');
 
-  unsubscribeData = onSnapshot(dataRef, { includeMetadataChanges: false }, async (snap) => {
+  unsubscribeData = onSnapshot(dataRef, { includeMetadataChanges: true }, async (snap) => {
+    const seq=++_snapshotSequence, rev=window._localRevision||0;
+    const stale=()=>seq!==_snapshotSequence || currentUser?.uid!==uid || window._currentUser?.uid!==uid || rev!==(window._localRevision||0) || window._localDirty || window._saveTimer || (_cloudSaveRun&&_cloudSaveRun.uid===uid);
+    if(stale())return;
     if (snap.metadata.hasPendingWrites) {
       setSyncStatus('syncing');
       return;
     }
 
+    // A cached empty document is not proof of server-side deletion.
+    if(snap.metadata.fromCache && Object.keys(readPendingStatuses(uid)).length)return;
     if (!snap.exists()) {
+      if(snap.metadata.fromCache)return;
       console.log('[SYNC] No remote doc, pushing local state');
       if (window.state && (window.state.trips?.length || window.state.cats)) {
         pushToFirestore();
@@ -2775,10 +2782,7 @@ function subscribeToData(uid) {
       localDirty: window._localDirty
     });
 
-    if (window._localDirty || window._saveTimer) {
-      console.log('[SYNC] Local changes pending, skipping remote update');
-      return;
-    }
+    if(stale())return;
 
     // Глубокое клонирование через JSON убирает все Timestamp и нестандартные объекты
     function deepClone(obj) {
@@ -2796,6 +2800,7 @@ function subscribeToData(uid) {
 
     // 🛡️ Проверяем зеркало если облако пришло пустым
     const restored = await checkAndRestoreFromMirror(newState, async (mirrorData) => {
+      if(stale())return;
       window.state = Object.assign({}, newState, {
         trips: mirrorData.trips || [],
         cats: mirrorData.cats || newState.cats,
@@ -2807,7 +2812,7 @@ function subscribeToData(uid) {
       if (typeof state !== 'undefined') state = window.state;
       await window._saveToCloud();
     });
-    if (restored) return;
+    if (restored || stale()) return;
 
     ['расходы','премия'].forEach(t=>{
       if(!newState.cats[t]) newState.cats[t]=[...DEFAULT_CATS[t]];
@@ -2820,6 +2825,8 @@ function subscribeToData(uid) {
       newState.currentTripId = s[0].id;
     }
 
+    // Recover unacknowledged status changes on fresh server state, not the old cached document.
+    const recovered = !snap.metadata.fromCache && replayPendingStatuses(uid,newState);
     window.state = newState;
     if (typeof state !== 'undefined') state = newState;
     window._lastSyncTime = remoteTime;
@@ -2831,7 +2838,7 @@ function subscribeToData(uid) {
 
     if (userIsTyping) {
       console.log('[SYNC] User is typing, skipping form reload');
-      setSyncStatus('ok');
+      if(recovered)save({force:true,immediate:true});else setSyncStatus('ok');
       return;
     }
 
@@ -2844,8 +2851,8 @@ function subscribeToData(uid) {
 
     // Snapshot пришёл — отменяем страховочный таймаут из initAppState
     if (window._initTimeout) { clearTimeout(window._initTimeout); window._initTimeout = null; }
-    setTimeout(() => { window._initializing = false; }, 500);
-    setSyncStatus('ok');
+    window._initializing = false;
+    if(recovered)save({force:true,immediate:true});else setSyncStatus('ok');
     console.log('[SYNC] ✅ Applied');
   }, (err) => {
     console.error('[SYNC] Firestore error', err);
@@ -2855,62 +2862,61 @@ function subscribeToData(uid) {
   });
 }
 
-window._saveToCloud = async function() {
-  if (!currentUser) {
-    console.warn('[SYNC] No user, skipping save');
-    return false;
-  }
-  if (!window.state || !window.state.trips) {
-    console.warn('[SYNC] Empty state, skipping save');
-    return false;
-  }
-  try {
-    setSyncStatus('syncing');
-    const dataRef = doc(db, 'users', currentUser.uid, 'appdata', 'main');
-
-    // JSON round-trip: гарантированно убирает undefined, NaN, Infinity,
-    // Timestamp-объекты, классы с прототипами — всё что Firestore не принимает
-    const clean = JSON.parse(JSON.stringify({
-      trips: window.state.trips || [],
-      cats: window.state.cats || JSON.parse(JSON.stringify(DEFAULT_CATS)),
-      currentTripId: window.state.currentTripId || null,
-      kadMode: window.state.kadMode || 'half',
-      kadPrefs: window.state.kadPrefs || null,
-      currencies: window.state.currencies || null
-    }));
-
-    const payload = {
-      ...clean,
-      updatedAt: serverTimestamp(),
-      _device: navigator.userAgent.substring(0, 50)
-    };
-    if (window.updateSaveStatus) window.updateSaveStatus('saving');
-    console.log('[SYNC] Saving to cloud:', { trips: payload.trips.length });
-    await setDoc(dataRef, payload);
-    window._lastSyncTime = Math.floor(Date.now() / 1000);
-    setSyncStatus('ok');
-    console.log('[SYNC] Save OK');
-    window._lastSaveTime = Date.now();
-    window._localDirty = false;
-    if (window.updateSaveStatus) window.updateSaveStatus('saved', window._lastSaveTime);
-    saveMirror(window.state);
-    return true;
-  } catch(e) {
-    console.error('[SYNC] Save error', e);
-    setSyncStatus('error');
-    if (window.updateSaveStatus) window.updateSaveStatus('error');
-    if (window.showToast) window.showToast('Ошибка сохранения: ' + e.message, 'error');
-    // _localDirty остаётся true — планируем ретрай через 30 сек
-    if (window._retryTimer) clearTimeout(window._retryTimer);
-    window._retryTimer = setTimeout(() => {
-      window._retryTimer = null;
-      if (window._localDirty && window._saveToCloud) {
-        console.log('[SYNC] Retry after error...');
-        window._saveToCloud();
+window._markSyncPending=()=>setSyncStatus('syncing');
+window._saveToCloud = function() {
+  const uid=currentUser?.uid;
+  if(!uid || window._currentUser?.uid!==uid || !window.state?.trips)return Promise.resolve(false);
+  if(_cloudSaveRun?.uid===uid)return _cloudSaveRun.promise;
+  const run={uid,promise:null};
+  _cloudSaveRun=run;
+  const valid=()=>currentUser?.uid===uid && window._currentUser?.uid===uid && _cloudSaveRun===run && !!window.state?.trips;
+  run.promise=(async()=>{
+    try{
+      // One write at a time; follow each acknowledgement with the latest unsaved revision.
+      while(valid()){
+        if(window._saveTimer){clearTimeout(window._saveTimer);window._saveTimer=null;}
+        const rev=window._localRevision||0;
+        const pending=readPendingStatuses(uid);
+        const clean=JSON.parse(JSON.stringify({
+          trips:window.state.trips||[],cats:window.state.cats||JSON.parse(JSON.stringify(DEFAULT_CATS)),
+          currentTripId:window.state.currentTripId||null,kadMode:window.state.kadMode||'half',
+          kadPrefs:window.state.kadPrefs||null,currencies:window.state.currencies||null
+        }));
+        setSyncStatus('syncing');
+        if(window.updateSaveStatus)window.updateSaveStatus('saving');
+        await setDoc(doc(db,'users',uid,'appdata','main'),{...clean,updatedAt:serverTimestamp(),_device:navigator.userAgent.substring(0,50)});
+        if(!valid())return false;
+        acknowledgePendingStatuses(uid,pending,clean);
+        window._lastSyncTime=Math.floor(Date.now()/1000);
+        window._lastSaveTime=Date.now();
+        saveMirror(clean);
+        if(rev===(window._localRevision||0)){
+          window._localDirty=false;
+          if(window._retryTimer){clearTimeout(window._retryTimer);window._retryTimer=null;}
+          setSyncStatus('ok');
+          if(window.updateSaveStatus)window.updateSaveStatus('saved',window._lastSaveTime);
+          return true;
+        }
+        // The earlier acknowledgement is not an acknowledgement of the newer state.
+        window._localDirty=true;
       }
-    }, 30000);
-    return false;
-  }
+      return false;
+    }catch(e){
+      if(!valid())return false;
+      console.error('[SYNC] Save error',e);
+      window._localDirty=true;
+      setSyncStatus('error');
+      if(window.updateSaveStatus)window.updateSaveStatus('error');
+      if(window.showToast)window.showToast('Ошибка сохранения: '+e.message,'error');
+      if(window._retryTimer)clearTimeout(window._retryTimer);
+      window._retryTimer=setTimeout(()=>{
+        window._retryTimer=null;
+        if(currentUser?.uid===uid && window._currentUser?.uid===uid && window._localDirty)window._saveToCloud();
+      },30000);
+      return false;
+    }
+  })().finally(()=>{if(_cloudSaveRun===run)_cloudSaveRun=null;});
+  return run.promise;
 };
 
 async function pushToFirestore() {
@@ -2972,6 +2978,7 @@ async function forceLogoutWithReason(reason, user) {
     localStorage.removeItem('reys_test_v1:rtcache');
     localStorage.removeItem('reys_test_v1:flightDiary_mirror');
     localStorage.removeItem('reys_test_v1:flightDiary_mirror_versions');
+    localStorage.removeItem('reys_test_v1:pending_status');
   } catch(e) { console.warn('[FORCE LOGOUT] localStorage clear failed:', e); }
   // 4. Сбрасываем состояние JS
   window.state = null;
@@ -4024,18 +4031,68 @@ async function initAppState() {
   }, 3000);
 }
 
-function save() {
-  if (window._initializing) {
+// A status change is durable locally until the corresponding cloud write is confirmed.
+const STATUS_PENDING_KEY='reys_test_v1:pending_status';
+function readPendingStatuses(uid){
+  try{const j=JSON.parse(localStorage.getItem(STATUS_PENDING_KEY)||'null');
+    return uid&&j?.uid===uid&&j.entries&&typeof j.entries==='object'?j.entries:{};
+  }catch(e){return {};}
+}
+function writePendingStatuses(uid,entries){
+  if(!uid)return;
+  try{
+    if(Object.keys(entries).length)localStorage.setItem(STATUS_PENDING_KEY,JSON.stringify({uid,entries}));
+    else if(JSON.parse(localStorage.getItem(STATUS_PENDING_KEY)||'null')?.uid===uid)localStorage.removeItem(STATUS_PENDING_KEY);
+  }catch(e){console.warn('[STATUS] Pending journal unavailable',e);}
+}
+function recordPendingStatus(trip,previous){
+  const uid=window._currentUser?.uid;if(!uid)return;
+  const entries=readPendingStatuses(uid);
+  entries[trip.id]={status:trip.trip.status,previous,at:trip.lastEdit};
+  writePendingStatuses(uid,entries);
+}
+function acknowledgePendingStatuses(uid,sent,clean){
+  const entries=readPendingStatuses(uid);
+  for(const [id,p] of Object.entries(sent)){
+    const now=entries[id],t=clean.trips.find(t=>String(t.id)===id);
+    if(now && now.at===p.at && now.status===p.status && t?.trip?.status===p.status)delete entries[id];
+  }
+  writePendingStatuses(uid,entries);
+}
+function replayPendingStatuses(uid,newState){
+  const entries=readPendingStatuses(uid);let changed=false,conflict=false;
+  for(const [id,p] of Object.entries(entries)){
+    const t=newState.trips.find(t=>String(t.id)===id);
+    if(!['active','ready','closed'].includes(p.status)||!Number.isFinite(p.at)||!t?.trip){delete entries[id];conflict=true;continue;}
+    const remote=t.trip.status||'active';
+    if(remote===p.status && (p.status==='active'||!t.trip.liveOn)){delete entries[id];continue;}
+    if(remote!==p.previous && remote!==p.status && (t.lastEdit||0)>p.at){delete entries[id];conflict=true;continue;}
+    t.trip.status=p.status;
+    t.lastEdit=Math.max(t.lastEdit||0,p.at);
+    if(p.status!=='active')t.trip.liveOn=false;
+    changed=true;
+  }
+  writePendingStatuses(uid,entries);
+  if(conflict&&window.showToast)window.showToast('В облаке рейс или его статус изменился. Проверьте список рейсов.','error');
+  return changed;
+}
+window._localRevision=0;
+function save({force=false,immediate=false}={}) {
+  if(window._initializing && !force) {
     console.log('[SAVE] Ignored during init');
     return;
   }
-  window._localDirty = true;
+  window._localRevision=(window._localRevision||0)+1;
+  window._localDirty=true;
   try { localStorage.setItem('reys_test_v1:rtcache', JSON.stringify(window.state)); } catch(e){}
-  if(window._saveTimer) clearTimeout(window._saveTimer);
-  window._saveTimer = setTimeout(() => {
-    window._saveTimer = null;
-    if(window._saveToCloud) window._saveToCloud();
-  }, 800);
+  if(window._markSyncPending)window._markSyncPending();
+  if(window.updateSaveStatus)window.updateSaveStatus('dirty');
+  if(window._saveTimer){clearTimeout(window._saveTimer);window._saveTimer=null;}
+  if(immediate){if(window._saveToCloud)window._saveToCloud();return;}
+  window._saveTimer=setTimeout(()=>{
+    window._saveTimer=null;
+    if(window._saveToCloud)window._saveToCloud();
+  },800);
 }
 
 function ct() { return state.trips.find(t=>t.id===state.currentTripId)||null; }
@@ -4677,14 +4734,14 @@ function renderTripsListFiltered(){
 function statusBadgeHTML(status){const s=STATUS_MAP[status||'active'];return`<span class="status-badge ${s.cls}">${s.label}</span>`;}
 
 // ===== TRIP FORM =====
-function setPayType(type){
-  const trip=ct();if(trip){trip.trip.payType=type;trip.lastEdit=Date.now();save();}
+function setPayType(type,renderOnly=false){
+  const trip=ct();if(trip&&!renderOnly){trip.trip.payType=type;trip.lastEdit=Date.now();save();}
   document.getElementById('payTypeStavka').classList.toggle('active',type==='stavka');
   document.getElementById('payTypeKad').classList.toggle('active',type==='kadencia');
   document.getElementById('stavkaFields').style.display=type==='stavka'?'':'none';
   document.getElementById('kadenciaFields').style.display=type==='kadencia'?'':'none';
   // Show reminder only when user actively switches (trip exists and field is empty)
-  if(trip){
+  if(trip&&!renderOnly){
     if(type==='kadencia'){
       const daily=parseNum(document.getElementById('dailyRate').value);
       if(!daily) showToast('Укажите сумму суточных (EUR/день)', '');
@@ -4705,7 +4762,8 @@ function loadTripForm(){
     const el=document.getElementById(id);if(!el)return;
     if(!(tripDirty.trip===trip.id&&tripDirty.ids.has(id)))el.value=t[id]||'';
   });
-  setPayType(t.payType||'stavka');updateDays();updateSelector();updateOpsNavLock();applyLockState();
+  if(!t.payType)t.payType='stavka';
+  setPayType(t.payType,true);updateDays();updateSelector();updateOpsNavLock();applyLockState();
   // Восстанавливаем live-режим, если он был включён в этом рейсе.
   // Делаем это ПОСЛЕ setPayType/updateDays чтобы все необходимые поля уже были применены.
   restoreLiveFromTrip();
@@ -4920,25 +4978,34 @@ function updateLiveBtn(){
 }
 window.updateLiveBtn=updateLiveBtn;
 function setStatus(val){
-  const trip=ct();if(!trip)return;
-  // Сброс снимка при любой смене статуса
-  _readyFieldsSnapshot=null;
-  // Нормализуем payType (на случай старых данных или пробелов)
-  const payType=(trip.trip.payType||'').trim().toLowerCase();
-  const currentStatus=trip.trip.status||'active';
-  // Если переход в «К сдаче» при типе оплаты «Каденция» — показываем предупреждение
-  if(val==='ready' && payType==='kadencia' && currentStatus!=='ready'){
-    showKadenciaConfirmDialog(()=>{
-      // подтвердил — продолжаем
-      trip.trip.status=val;trip.lastEdit=Date.now();save();updateSelector();renderStatusBtns(val);applyLockState();
-      updateLiveBtn();   // обновляем видимость live (ready → скрыть)
-      refreshTripsModalIfOpen();
-    });
-    return; // ничего не меняем — ждём действия пользователя
+  const trip=ct();if(!trip||!STATUS_MAP[val])return;
+  const id=trip.id, currentStatus=trip.trip.status||'active';
+  if(val===currentStatus){renderStatusBtns(val);return;}
+  const apply=()=>{
+    // Firestore may replace state while the confirmation dialogue is open.
+    // Re-resolve the exact trip; never edit a detached object or a different trip.
+    const target=state.trips.find(t=>t.id===id);
+    if(!target||state.currentTripId!==id){showToast('Рейс изменился. Выберите статус ещё раз.','error');return;}
+    const previous=target.trip.status||'active';
+    if(previous===val){renderStatusBtns(val);return;}
+    if(previous!==currentStatus){showToast('Статус рейса изменился. Повторите выбор.','error');return;}
+    _readyFieldsSnapshot=null;
+    target.trip.status=val;
+    target.lastEdit=Date.now();
+    if(val!=='active')target.trip.liveOn=false;
+    recordPendingStatus(target,previous);
+    // Persist now, even if this tap follows an initial snapshot or the user immediately leaves.
+    save({force:true,immediate:true});
+    updateSelector();renderStatusBtns(val);applyLockState();updateLiveBtn();refreshTripsModalIfOpen();
+    if(document.getElementById('screen-summary').classList.contains('active'))renderSummary();
+    if(document.getElementById('screen-ops').classList.contains('active'))renderOps(currentFilter);
+    showToast('Статус: «'+STATUS_MAP[val].label+'»','success');
+  };
+  if(val==='ready' && (trip.trip.payType||'').trim().toLowerCase()==='kadencia'){
+    showKadenciaConfirmDialog(apply);
+    return;
   }
-  trip.trip.status=val;trip.lastEdit=Date.now();save();updateSelector();renderStatusBtns(val);applyLockState();
-  updateLiveBtn();   // обновляем видимость live (ready/closed → скрыть, active → показать)
-  refreshTripsModalIfOpen();
+  apply();
 }
 
 // ===== Блокировка редактирования для закрытых рейсов =====
@@ -5134,7 +5201,6 @@ function showKadenciaConfirmDialog(onAccept){
   document.getElementById('kadConfirmAccept').onclick=()=>{
     modal.classList.remove('open');
     if(typeof onAccept==='function')onAccept();
-    showToast('Статус изменён на «К сдаче»','success');
   };
   document.getElementById('kadConfirmCancel').onclick=()=>{
     modal.classList.remove('open');
@@ -6260,8 +6326,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window._saveTimer) { clearTimeout(window._saveTimer); window._saveTimer = null; }
         if (window._saveToCloud) {
           if (!(await window._saveToCloud())) throw new Error('Облако не подтвердило сохранение');
-          window._lastSaveTime = Date.now();
-          window._localDirty = false;
+          if(window._localDirty)throw new Error('Появились новые несохранённые изменения');
           updateSaveStatus('saved', window._lastSaveTime);
           btn.innerHTML = '✅ Сохранено!';
           setTimeout(() => { btn.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-save"/></svg> Сохранить рейс'; }, 1500);
@@ -6291,7 +6356,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // Принудительное сохранение при закрытии вкладки
 window.addEventListener('beforeunload', () => {
   if (window._localDirty && window._saveToCloud) {
-    if (window._saveTimer) clearTimeout(window._saveTimer);
+    if (window._saveTimer) {clearTimeout(window._saveTimer);window._saveTimer=null;}
     window._saveToCloud();
   }
 });
@@ -6299,7 +6364,7 @@ window.addEventListener('beforeunload', () => {
 // Сохранение при сворачивании вкладки (важно для мобильных)
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && window._localDirty && window._saveToCloud) {
-    if (window._saveTimer) clearTimeout(window._saveTimer);
+    if (window._saveTimer) {clearTimeout(window._saveTimer);window._saveTimer=null;}
     window._saveToCloud();
   }
 });
