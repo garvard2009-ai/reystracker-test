@@ -7052,6 +7052,35 @@ body.trips-mode #app>.content{padding-bottom:calc(96px + var(--edge-b))}
 @media(pointer:coarse){
  #app #screen-trip #tripFormWrap .field input:is(#dailyRate,#stavkaEUR,#rateEURPLN,#rateEURBYN):focus{font-size:16px!important}
 }
+/* Trips overview: two compact totals and one row of independent filters. */
+#app #screen-trips>div[style]{padding:5px 12px 0!important}
+#app #screen-trips .status-totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;margin-bottom:6px!important}
+#app #screen-trips .status-total-card{padding:5px 8px!important;gap:2px!important;border-radius:10px!important}
+#app #screen-trips .status-total-row{gap:5px!important}
+#app #screen-trips .status-total-icon{width:16px!important;height:16px!important;border-radius:5px!important}
+#app #screen-trips .status-total-icon .i{width:12px!important;height:12px!important}
+#app #screen-trips .status-total-text{flex-direction:row;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:1px 4px;overflow-wrap:anywhere}
+#app #screen-trips .status-total-name{font-size:12px!important}
+#app #screen-trips .status-total-count{font-size:10.5px!important}
+#app #screen-trips .status-total-val{font-size:16px!important;line-height:1.15;justify-content:center}
+#app #screen-trips .status-total-val .status-total-cur,#app #screen-trips .trips-grand-total-cur{font-size:11px!important}
+#app #screen-trips .trips-grand-total{padding:5px 9px!important;min-height:0;margin-bottom:6px!important;gap:4px 8px;border-radius:10px!important}
+#app #screen-trips .trips-grand-total-title{font-size:12px!important}
+#app #screen-trips .trips-grand-total-val{font-size:15px!important}
+#app #screen-trips .trips-grand-total-right{margin-inline-start:auto}
+#app #screen-trips .trips-filter-bar{margin-bottom:7px!important;padding:0!important;border:0}
+#app #screen-trips .trips-filter-header{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#app #screen-trips .trips-filter-row{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:2px!important}
+#app #screen-trips .trips-filter-row .trips-filter-chip{flex-direction:row;min-height:30px;gap:3px;padding:3px 1px!important;font-size:clamp(10.5px,3vw,12px)!important;line-height:1.2}
+#app #screen-trips .trips-filter-chip-count{font-size:11px!important;margin:0}
+#app #screen-trips .trips-filter-chip.on .trips-filter-chip-name{font-weight:700!important}
+@media(max-width:365px){
+ #app #screen-trips .status-total-icon{display:none}
+ #app #screen-trips .status-total-card{padding-inline:5px!important}
+ #app #screen-trips .status-total-val{font-size:14px!important}
+ #app #screen-trips .status-total-name{font-size:11px!important}
+ #app #screen-trips .trips-filter-chip-count{font-size:10px!important}
+}
 </style>
 <script id="kb-guard">
 // Пока открыта клавиатура, всё, что вводится, держим над ней; после закрытия возвращаем как было
