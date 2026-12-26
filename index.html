@@ -6377,6 +6377,10 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
   #screen-trip .field-row{gap:7px}
   #screen-trip .field #tripName{height:32px;min-height:32px}
   #screen-trip .field input[type="date"],#screen-trip .field input[type="time"]{width:100%;min-width:0;height:32px;min-height:32px;padding:0 28px 0 8px!important}
+  /* Numeric date and time values follow the available phone width, in both trip and operation forms. */
+  :root body input[type="date"]:not(#_):not(#__):not(:focus),:root body input[type="time"]:not(#_):not(#__):not(:focus){font-size:clamp(13px,3.4vw,14px)!important;font-weight:500;font-variant-numeric:tabular-nums;min-width:0}
+  :root body input[type="date"]:not(#_):not(#__):focus,:root body input[type="time"]:not(#_):not(#__):focus{font-size:16px!important}
+  #screen-trip input[type="date"]::-webkit-date-and-time-value,#screen-trip input[type="time"]::-webkit-date-and-time-value,#screen-trip input[type="date"]::-webkit-datetime-edit,#screen-trip input[type="time"]::-webkit-datetime-edit{font-size:inherit;font-weight:inherit;font-variant-numeric:inherit}
   #screen-trip .date-today-btn{width:26px;height:26px;right:2px}
   #screen-trip .status-toggle{gap:5px}
   #screen-trip .status-btn{height:auto;min-height:32px;font-size:12px!important;line-height:1.2;gap:4px;padding:4px 2px;white-space:normal}
@@ -6422,8 +6426,6 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
   #screen-trip #tripFormWrap>.card>.card-title{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
   #screen-trip .dur-box>div,#screen-trip .dur-box>#durationCounter{padding-left:5px;padding-right:5px;gap:5px}
   #screen-trip .status-btn{gap:3px}
-  #screen-trip .field #dateStart:not(:focus),#screen-trip .field #dateEnd:not(:focus),#screen-trip .field #timeStart:not(:focus),#screen-trip .field #timeEnd:not(:focus){font-size:14px!important}
-  #screen-trip .field #dateStart:focus,#screen-trip .field #dateEnd:focus,#screen-trip .field #timeStart:focus,#screen-trip .field #timeEnd:focus{font-size:16px!important}
   #screen-trip .field-row:has(#rateEURPLN) .field{gap:4px}
 }
 </style>
