@@ -2218,7 +2218,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
 </div>
 
 <!-- MODALS -->
-<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal('modalOverlay')">
+<div class="modal-overlay" id="modalOverlay">
   <div class="modal">
     <div class="modal-handle"></div>
     <div class="modal-title">Новая операция</div>
@@ -2284,7 +2284,7 @@ body.trip-locked #screen-trip #stavkaEUR#stavkaEUR,body.trip-locked #screen-trip
   </div>
 </div>
 
-<div class="modal-overlay" id="opEditModal" style="z-index:300" onclick="if(event.target===this)closeModal('opEditModal')">
+<div class="modal-overlay" id="opEditModal" style="z-index:300">
   <div class="modal">
     <div class="modal-handle"></div>
     <div class="modal-title">Редактировать операцию</div>
@@ -6448,8 +6448,8 @@ if ('serviceWorker' in navigator) {
 #screen-trip .card:has(#tripNote) #tripNote:focus{flex:none;width:100%;height:96px}
 body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
 /* окно с полями на время ввода поднимается к верху экрана — клавиатура его не закрывает */
-.modal-overlay.kb-top{align-items:flex-start!important;padding-top:env(safe-area-inset-top)}
-.modal-overlay.kb-top .modal{border-radius:0 0 22px 22px!important;overflow-y:auto}
+.modal-overlay.kb-top{align-items:flex-start!important;box-sizing:border-box;padding-top:env(safe-area-inset-top);bottom:auto;overflow:hidden}
+.modal-overlay.kb-top .modal{border-radius:0 0 22px 22px!important;overflow-y:auto;overscroll-behavior:contain;transform:none!important;transition:none!important;min-height:0}
 </style>
 <script id="kb-guard">
 // Пока открыта клавиатура, всё, что вводится, держим над ней; после закрытия возвращаем как было
@@ -6460,10 +6460,17 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
   let base=window.innerHeight,field=null,overlay=null,seen=false,timers=[];
   const visible=()=>vv?vv.height*vv.scale:window.innerHeight;
   const reset=()=>{window.scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=app.scrollTop=0;};
-  const clearOverlay=()=>{if(!overlay)return;overlay.classList.remove('kb-top');const m=overlay.querySelector('.modal');if(m)m.style.maxHeight='';overlay=null;};
+  const clearOverlay=()=>{
+    if(!overlay)return;
+    overlay.classList.remove('kb-top');
+    overlay.style.removeProperty('top');overlay.style.removeProperty('height');
+    const m=overlay.querySelector('.modal');if(m)m.style.removeProperty('max-height');
+    overlay=null;
+  };
   const restore=()=>{
+    const wasModal=!!overlay||!!(field&&field.closest('.modal-overlay'));
     timers.forEach(clearTimeout);timers=[];field=null;seen=false;
-    clearOverlay();unpad();document.body.classList.remove('kb-open');reset();
+    clearOverlay();unpad();document.body.classList.remove('kb-open');if(!wasModal)reset();
   };
   // поле ставим в верхнюю часть экрана сразу: тогда iPhone не нужно самому сдвигать страницу
   const reveal=(el,box)=>{
@@ -6478,12 +6485,22 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
     if(base-visible()>120)seen=true;
     const ov=el.closest('.modal-overlay');
     if(ov){
+      if(!ov.classList.contains('open'))return;
+      // Do not move the sheet before the tap has finished or fight Safari's viewport pan.
+      if(!seen)return;
       if(overlay&&overlay!==ov)clearOverlay();
       overlay=ov;ov.classList.add('kb-top');
       const m=ov.querySelector('.modal'),inset=parseFloat(getComputedStyle(ov).paddingTop)||0;
-      let h=Math.round(seen?visible():base*.52);
-      if(el.matches('input[inputmode="decimal"],input[type="number"]'))h-=48; // панель «Готово»
-      if(m){m.style.maxHeight=Math.max(200,h-inset)+'px';reset();reveal(el,m);}
+      const h=Math.round(vv?vv.height:window.innerHeight);
+      const toolbar=el.matches('input[inputmode="decimal"],input[type="number"]')?(document.getElementById('kbBar')?.offsetHeight||48):0;
+      ov.style.top=Math.round(vv?vv.offsetTop:0)+'px';ov.style.height=h+'px';
+      if(m){
+        m.style.maxHeight=Math.max(80,h-inset-toolbar)+'px';
+        const label=el.closest('.field')||el,r=label.getBoundingClientRect(),b=m.getBoundingClientRect();
+        // Keep the entire field visible; scroll only the sheet, never the document.
+        if(r.bottom>b.bottom-8)m.scrollTop+=r.bottom-b.bottom+8;
+        else if(r.top<b.top+8)m.scrollTop+=r.top-b.top-8;
+      }
     }else{
       const box=el.closest('.content');
       if(!box||!app.contains(el))return; // поля в шапке списка и так наверху
@@ -6495,7 +6512,7 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
   document.addEventListener('focusin',e=>{
     if(!isText(e.target)||e.target.readOnly)return;
     timers.forEach(clearTimeout);field=e.target;
-    apply();
+    if(!field.closest('.modal-overlay'))apply();
     timers=[60,350,700].map(ms=>setTimeout(apply,ms));
   });
   const settle=()=>{
@@ -6511,12 +6528,12 @@ body.kb-open .nav,body.kb-open #fabAddOp{display:none!important}
   window.addEventListener('orientationchange',()=>{restore();setTimeout(()=>{base=window.innerHeight;},400);});
   window.addEventListener('resize',()=>{if(!field)base=window.innerHeight;});
   // если iPhone всё же сдвинул страницу — возвращаем, поле уже наверху
-  const unshift=()=>{if(field&&window.scrollY)reset();};
+  const unshift=()=>{if(!field)return;if(field.closest('.modal-overlay'))apply();else if(window.scrollY)reset();};
   window.addEventListener('scroll',unshift,{passive:true});
   if(vv)vv.addEventListener('scroll',unshift);
   if(vv)vv.addEventListener('resize',()=>{
     if(!field)return;
-    if(seen&&base-visible()<=120){const el=field;restore();el.blur();} // клавиатуру убрали, а поле осталось выбранным
+    if(seen&&base-visible()<=120){const el=field;el.blur();restore();} // клавиатуру убрали, а поле осталось выбранным
     else apply();
   });
 })();
